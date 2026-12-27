@@ -293,20 +293,48 @@ input[type=range]{flex:1;accent-color:var(--accent);height:36px;cursor:pointer;m
   font-size:14px;padding:9px 13px;border-radius:999px;min-height:42px}
 .player-tools button svg{width:19px;height:19px}
 .player-tools button.on{color:var(--accent);background:var(--accent-soft)}
-#lyricsWrap{display:none;flex:1;min-height:0;flex-direction:column;margin-top:14px}
+/* 歌詞模式:封面模糊放大當背景(接近封面純色漸層),白字大歌詞 */
+#lyricsBg{position:absolute;inset:0;z-index:0;display:none;overflow:hidden;background:#241b36}
+#player.lyrics-mode #lyricsBg{display:block}
+#lyricsBg img{position:absolute;inset:-12%;width:124%;height:124%;object-fit:cover;
+  filter:blur(55px) saturate(1.5) brightness(.82);transform:scale(1.25)}
+#lyricsBg::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(18,10,36,.42),rgba(18,10,36,.18) 38%,rgba(18,10,36,.55))}
+#player.lyrics-mode .player-top,#player.lyrics-mode .p-title-row,
+#player.lyrics-mode .player-tools{display:none}
+#player.lyrics-mode .player-body{position:relative;z-index:1}
+#player.lyrics-mode #lyricsWrap{order:-1}
+#player.lyrics-mode .seek-row .tm{color:rgba(255,255,255,.75)}
+#player.lyrics-mode .controls button{color:rgba(255,255,255,.75)}
+#player.lyrics-mode .controls button.on{color:#fff}
+#player.lyrics-mode .controls .skip svg{color:#fff}
+#player.lyrics-mode .controls .main-play{background:#fff;color:#241b36;box-shadow:0 12px 26px rgba(0,0,0,.35)}
+#lyricsWrap{display:none;flex:1;min-height:0;flex-direction:column;margin-top:6px}
 #lyricsWrap.show{display:flex}
-.lyrics-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 9px;flex:none}
-.lyrics-head .t{font-weight:900;font-size:16px}
-.lyrics-head button{background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:13.5px;
-  padding:7px 14px;border-radius:999px;min-height:36px}
-#lyricsBox{position:relative;flex:1;min-height:150px;background:var(--card);border:1px solid var(--line);
-  border-radius:22px;padding:14px 18px;overflow-y:auto;overscroll-behavior:contain;
-  touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
-#lyricsBox .line{padding:9px 4px;font-size:17px;line-height:1.55;color:var(--muted);font-weight:500;
-  border-radius:10px;cursor:pointer;transition:color .2s,transform .2s}
-#lyricsBox .line.active{color:var(--accent);font-weight:900;font-size:19px}
-#lyricsBox .plain{white-space:pre-wrap;line-height:1.9;font-size:16px;padding:12px 2px;color:var(--ink)}
-#lyricsBox .none{text-align:center;color:var(--muted);padding:36px 10px;line-height:1.8}
+.lyrics-head{display:flex;align-items:center;gap:12px;padding:2px 2px 12px;flex:none}
+#lyricsThumb{width:46px;height:46px;border-radius:50%;overflow:hidden;flex:none;position:relative;
+  display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.92);
+  font-weight:900;font-size:20px;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+#lyricsThumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lyrics-head .meta{flex:1;min-width:0}
+#lyricsTitle{color:#fff;font-weight:900;font-size:21px;line-height:1.25;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lyricsArtist{color:rgba(255,255,255,.68);font-size:13.5px;margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lyricsClose{width:42px;height:42px;flex:none;border-radius:50%;color:#fff;font-size:19px;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14)}
+#lyricsClose:active{background:rgba(255,255,255,.28)}
+#lyricsBox{position:relative;flex:1;min-height:150px;padding:18px 6px 28px;overflow-y:auto;
+  overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 9%,#000 88%,transparent);
+  mask-image:linear-gradient(180deg,transparent,#000 9%,#000 88%,transparent)}
+#lyricsBox::-webkit-scrollbar{display:none}
+#lyricsBox .line{padding:13px 4px;font-size:20px;line-height:1.5;color:rgba(255,255,255,.45);
+  font-weight:700;border-radius:10px;cursor:pointer;transition:color .25s,font-size .25s}
+#lyricsBox .line.active{color:#fff;font-weight:900;font-size:26px}
+#lyricsBox .plain{white-space:pre-wrap;line-height:2;font-size:18px;padding:12px 2px;
+  color:rgba(255,255,255,.88);font-weight:600}
+#lyricsBox .none{text-align:center;color:rgba(255,255,255,.75);padding:48px 10px;line-height:1.9;font-size:16px}
 .queue-note{text-align:center;color:var(--muted);font-size:13px;margin-top:14px}
 @media (max-height:640px){
   .big-cover{width:min(56vw,220px,32dvh);margin-top:10px}
@@ -448,6 +476,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:36px;cursor:pointer;m
 
 <!-- 全螢幕播放頁 -->
 <div id="player" aria-label="播放頁">
+  <div id="lyricsBg" aria-hidden="true"></div>
   <div class="player-top">
     <button class="icon-btn" data-action="close-player" aria-label="收起播放頁" id="playerCloseBtn"></button>
     <div class="from" id="playerFrom"></div>
@@ -482,8 +511,11 @@ input[type=range]{flex:1;accent-color:var(--accent);height:36px;cursor:pointer;m
       <button data-action="cycle-speed" id="speedBtn"></button>
     </div>
     <div id="lyricsWrap">
-      <div class="lyrics-head"><span class="t">歌詞</span>
-        <button data-action="hide-lyrics">看封面</button></div>
+      <div class="lyrics-head">
+        <div id="lyricsThumb" aria-hidden="true"></div>
+        <div class="meta"><div id="lyricsTitle"></div><div id="lyricsArtist"></div></div>
+        <button id="lyricsClose" data-action="hide-lyrics" aria-label="返回封面" title="返回封面">✖</button>
+      </div>
       <div id="lyricsBox" aria-label="歌詞，可上下滑動"></div>
     </div>
     <div class="queue-note" id="queueNote"></div>
@@ -1339,6 +1371,19 @@ function renderLyrics(){
   $("#lyricsBtn").setAttribute("aria-pressed",S.lyricsOpen?"true":"false");
   if(!S.lyricsOpen)return;
   const song=currentSong();
+  if(song){
+    const cu=coverUrl(song),hue=hueOf(song.title+artistStr(song));
+    const grad="linear-gradient(150deg,hsl("+hue+",58%,42%),hsl("+((hue+45)%360)+",55%,26%))";
+    const bg=$("#lyricsBg");
+    bg.style.background=grad;
+    bg.innerHTML=cu?'<img src="'+cu+'" alt="" onerror="this.remove()">':"";
+    const th=$("#lyricsThumb");
+    th.style.background=grad;
+    th.innerHTML='<span>'+esc([...song.title][0]||"♪")+'</span>'+
+      (cu?'<img src="'+cu+'" alt="" onerror="this.remove()">':"");
+    $("#lyricsTitle").textContent=song.title;
+    $("#lyricsArtist").textContent=artistStr(song);
+  }
   const songId=song?song.id:"";
   /* 同一首歌重繪(例如按暫停)時保留手動滑到的位置,不要跳回去 */
   const sameSong=box.dataset.songId===songId&&box.children.length>0;
