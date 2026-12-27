@@ -717,9 +717,11 @@ function emptyLibraryHTML(){
     '切去別的 app 或鎖屏，音樂應該繼續播，通知列也會出現播放控制。'+
     '想像 app 一樣用：Chrome 右上角 ⋮ →「加到主畫面」，桌面就會有紫色音符圖示。</div></div>';
 }
+function isInstrumental(song){return !String(song&&song.lyrics||"").trim();}
 function filteredLibrary(){
   let list=S.songs.slice();
   if(S.libFilter==="fav")list=list.filter(s=>s.favorite);
+  if(S.libFilter==="instrumental")list=list.filter(isInstrumental);
   const q=S.libQuery.trim().toLowerCase();
   if(q)list=list.filter(s=>(s.title+" "+artistStr(s)+" "+(s.album||"")).toLowerCase().includes(q));
   const by={
@@ -741,7 +743,8 @@ function renderLibrary(){
   const list=filteredLibrary();
   let html='<div class="chip-row">'+
     '<button class="chip'+(S.libFilter==="all"?" on":"")+'" data-action="lib-filter" data-f="all">全部</button>'+
-    '<button class="chip'+(S.libFilter==="fav"?" on":"")+'" data-action="lib-filter" data-f="fav">最愛</button></div>'+
+    '<button class="chip'+(S.libFilter==="fav"?" on":"")+'" data-action="lib-filter" data-f="fav">最愛</button>'+
+    '<button class="chip'+(S.libFilter==="instrumental"?" on":"")+'" data-action="lib-filter" data-f="instrumental">純音樂 '+S.songs.filter(isInstrumental).length+'</button></div>'+
     '<div class="lib-actions">'+
     '<button class="btn soft small" data-action="play-all" data-context="library">'+icon("play")+'播放全部</button>'+
     '<button class="btn ghost small" data-action="shuffle-all" data-context="library">'+icon("shuffle")+'隨機播放</button>'+
@@ -753,7 +756,9 @@ function renderLibrary(){
     '</select>'+
     '<button class="sort-dir" id="libSortDir" aria-label="排序方向" title="'+(S.libSortDir==="down"?"目前⬇️反序，點一下換⬆️":"目前⬆️正序，點一下換⬇️")+'">'+(S.libSortDir==="down"?"⬇️":"⬆️")+'</button></div>';
   if(!list.length){
-    html+='<div class="empty"><h2>找不到符合的歌</h2><p>換個關鍵字試試，或先匯入更多音樂。</p></div>';
+    html+=S.libFilter==="instrumental"&&!S.libQuery.trim()
+      ? '<div class="empty"><h2>目前沒有純音樂</h2><p>歌詞欄留空的歌會自動出現在這裡。</p></div>'
+      : '<div class="empty"><h2>找不到符合的歌</h2><p>換個關鍵字試試，或先匯入更多音樂。</p></div>';
   }else{
     html+='<div class="count-line">顯示 '+list.length+' 首</div><div class="list">'+
       list.map(s=>songRow(s,{context:"library"})).join("")+'</div>';
@@ -1113,7 +1118,7 @@ function contextLabel(context){
     return pl?"歌單 · "+pl.name:"歌單";
   }
   if(context==="report")return"聽歌報告";
-  return S.libFilter==="fav"?"最愛":"音樂庫";
+  return S.libFilter==="fav"?"最愛":S.libFilter==="instrumental"?"純音樂":"音樂庫";
 }
 async function finalizeHistory(){
   if(!curHistory)return;
@@ -1671,6 +1676,7 @@ function openEditSong(id){
       '<button class="btn ghost small" data-action="edit-lrc-pick">'+icon("upload")+'匯入 .lrc 檔</button>'+
       '<button class="btn ghost small" data-action="lyrics-offset" data-d="-0.5">歌詞提前 0.5 秒</button>'+
       '<button class="btn ghost small" data-action="lyrics-offset" data-d="0.5">歌詞延後 0.5 秒</button></div>'+
+      '<div class="tip">純音樂不用填歌詞，留空就會自動歸到音樂庫的「純音樂」分類。</div>'+
       '<div class="tip" id="offsetTip">目前歌詞偏移：'+(song.lyricsOffset||0).toFixed(1)+' 秒</div></div>'+
     '<div class="sheet-actions">'+
       '<button class="btn ghost" data-action="sheet-close">取消</button>'+
