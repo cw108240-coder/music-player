@@ -717,7 +717,7 @@ function emptyLibraryHTML(){
     '切去別的 app 或鎖屏，音樂應該繼續播，通知列也會出現播放控制。'+
     '想像 app 一樣用：Chrome 右上角 ⋮ →「加到主畫面」，桌面就會有紫色音符圖示。</div></div>';
 }
-function isInstrumental(song){return !String(song&&song.lyrics||"").trim();}
+function isInstrumental(song){return !!(song&&song.instrumental===true);} /* 手動標記才算純音樂，舊資料 undefined=未標記 */
 function filteredLibrary(){
   let list=S.songs.slice();
   if(S.libFilter==="fav")list=list.filter(s=>s.favorite);
@@ -748,6 +748,7 @@ function renderLibrary(){
     '<div class="lib-actions">'+
     '<button class="btn soft small" data-action="play-all" data-context="library">'+icon("play")+'播放全部</button>'+
     '<button class="btn ghost small" data-action="shuffle-all" data-context="library">'+icon("shuffle")+'隨機播放</button>'+
+    (S.libFilter==="instrumental"?'<button class="btn soft small" data-action="instrumental-add-songs">'+icon("plus")+'加入純音樂</button>':"")+
     '<select id="libSort" aria-label="排序方式">'+
       '<option value="recent"'+(S.libSort==="recent"?" selected":"")+'>最近加入</option>'+
       '<option value="title"'+(S.libSort==="title"?" selected":"")+'>依歌名</option>'+
@@ -757,7 +758,7 @@ function renderLibrary(){
     '<button class="sort-dir" id="libSortDir" aria-label="排序方向" title="'+(S.libSortDir==="down"?"目前⬇️反序，點一下換⬆️":"目前⬆️正序，點一下換⬇️")+'">'+(S.libSortDir==="down"?"⬇️":"⬆️")+'</button></div>';
   if(!list.length){
     html+=S.libFilter==="instrumental"&&!S.libQuery.trim()
-      ? '<div class="empty"><h2>目前沒有純音樂</h2><p>歌詞欄留空的歌會自動出現在這裡。</p></div>'
+      ? '<div class="empty"><h2>目前沒有純音樂</h2><p>按上面的「加入純音樂」自己挑歌放進來，人聲歌不會自己跑進來。</p></div>'
       : '<div class="empty"><h2>找不到符合的歌</h2><p>換個關鍵字試試，或先匯入更多音樂。</p></div>';
   }else{
     html+='<div class="count-line">顯示 '+list.length+' 首</div><div class="list">'+
@@ -1643,6 +1644,7 @@ function openSongMenu(id){
     '<button class="menu-item" data-action="menu-play-next" data-id="'+id+'">'+icon("queue")+'下一首播放</button>'+
     '<button class="menu-item" data-action="menu-fav" data-id="'+id+'">'+icon(song.favorite?"heartFill":"heart")+(song.favorite?"取消最愛":"加入最愛")+'</button>'+
     '<button class="menu-item" data-action="menu-add-playlist" data-id="'+id+'">'+icon("list")+'加入歌單</button>'+
+    '<button class="menu-item" data-action="menu-instrumental" data-id="'+id+'">'+icon(song.instrumental?"check":"music")+(song.instrumental?"移出純音樂":"加入純音樂")+'</button>'+
     '<button class="menu-item" data-action="menu-edit" data-id="'+id+'">'+icon("edit")+'編輯封面／歌名／歌手／歌詞</button>'+
     '<button class="menu-item danger" data-action="menu-delete" data-id="'+id+'">'+icon("trash")+'刪除這首歌</button>'+
     '</div>');
@@ -1670,13 +1672,15 @@ function openEditSong(id){
       '公演曲可以打隊伍名（例如 TEAM HII），總選曲打「十一選 - TOP32」，報告會分開計算。寫法固定，統計才不會拆成兩個人。</div></div>'+
     '<div class="field"><label for="editAlbum">專輯</label>'+
       '<input type="text" id="editAlbum" value="'+esc(song.album||"")+'" placeholder="沒有專輯可以留空"></div>'+
+    '<div class="field"><label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px">'+
+      '<input type="checkbox" id="editInstrumental"'+(song.instrumental?" checked":"")+' style="width:20px;height:20px">這首是純音樂（手動標記，才會出現在「純音樂」分類）</label></div>'+
     '<div class="field"><label for="editLyrics">歌詞（LRC 時間軸格式會自動滾動）</label>'+
       '<textarea id="editLyrics" placeholder="[00:12.50]第一句歌詞&#10;[00:16.00]原詞 / 中文翻譯（外語歌可以這樣雙行）">'+esc(song.lyrics||"")+'</textarea>'+
       '<div style="display:flex;gap:9px;margin-top:10px;flex-wrap:wrap">'+
       '<button class="btn ghost small" data-action="edit-lrc-pick">'+icon("upload")+'匯入 .lrc 檔</button>'+
       '<button class="btn ghost small" data-action="lyrics-offset" data-d="-0.5">歌詞提前 0.5 秒</button>'+
       '<button class="btn ghost small" data-action="lyrics-offset" data-d="0.5">歌詞延後 0.5 秒</button></div>'+
-      '<div class="tip">純音樂不用填歌詞，留空就會自動歸到音樂庫的「純音樂」分類。</div>'+
+      '<div class="tip">純音樂不用填歌詞；記得勾上面「這首是純音樂」，它才會進純音樂分類，沒勾的人聲歌不會被自動歸進去。</div>'+
       '<div class="tip" id="offsetTip">目前歌詞偏移：'+(song.lyricsOffset||0).toFixed(1)+' 秒</div></div>'+
     '<div class="sheet-actions">'+
       '<button class="btn ghost" data-action="sheet-close">取消</button>'+
@@ -1765,6 +1769,7 @@ async function saveEditSong(){
   song.artists=editState.artists.slice();
   song.album=$("#editAlbum").value.trim();
   song.lyrics=$("#editLyrics").value;
+  song.instrumental=!!($("#editInstrumental")&&$("#editInstrumental").checked);
   song.lyricsOffset=editState.offset||0;
   if(editState.coverChanged){
     song.coverBlob=editState.coverBlob;
@@ -1874,6 +1879,46 @@ function openSongPicker(){
     await savePlaylist(pl);
     closeSheet();renderPlaylists();
     toast("歌單更新好了，共 "+pl.songIds.length+" 首");
+  });
+}
+
+function openInstrumentalPicker(){
+  const selected=new Set(S.songs.filter(isInstrumental).map(s=>s.id));
+  let query="";
+  function draw(){
+    const list=S.songs.filter(s=>!query||(s.title+" "+artistStr(s)).toLowerCase().includes(query))
+      .sort((a,b)=>a.title.localeCompare(b.title,"zh-Hant"));
+    $("#pickerList").innerHTML=list.length?list.map(s=>
+      '<div class="pick-row'+(selected.has(s.id)?" on":"")+'" data-pick="'+s.id+'">'+
+      '<span class="check">'+icon("check")+'</span>'+coverHTML(s)+
+      '<div class="meta" style="flex:1;min-width:0"><div class="t" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(s.title)+'</div>'+
+      '<div class="s" style="color:var(--muted);font-size:13px">'+esc(artistStr(s))+'</div></div></div>').join("")
+      :'<div class="empty"><h2>沒有符合的歌</h2></div>';
+    $("#pickerCount").textContent="已選 "+selected.size+" 首";
+    $$("#pickerList [data-pick]").forEach(row=>{
+      row.addEventListener("click",()=>{
+        const id=row.dataset.pick;
+        if(selected.has(id))selected.delete(id);else selected.add(id);
+        row.classList.toggle("on");
+        $("#pickerCount").textContent="已選 "+selected.size+" 首";
+      });
+    });
+  }
+  openSheet('<h2>加入純音樂</h2><div class="sub">勾選要放進「純音樂」的歌，取消勾選就會移出；沒勾的人聲歌不會進來</div>'+
+    '<div class="searchbar" style="margin-top:14px">'+icon("search")+
+    '<input id="pickerSearch" type="search" placeholder="搜尋歌名、歌手"></div>'+
+    '<div id="pickerList" style="margin-top:8px"></div>'+
+    '<div class="sheet-actions"><button class="btn ghost" data-action="sheet-close">取消</button>'+
+    '<button class="btn primary" id="pickerSave"><span id="pickerCount"></span> · 儲存</button></div>');
+  draw();
+  $("#pickerSearch").addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();draw();});
+  $("#pickerSave").addEventListener("click",async()=>{
+    for(const s of S.songs){
+      const want=selected.has(s.id);
+      if(!!s.instrumental!==want){s.instrumental=want;await dbPut("songs",s);}
+    }
+    closeSheet();renderAllLists();
+    toast("純音樂更新好了，共 "+selected.size+" 首 🎹");
   });
 }
 function openPlaylistMenu(){
@@ -2394,6 +2439,12 @@ document.addEventListener("click",async e=>{
         toast(s.favorite?"加入最愛 ❤":"取消最愛");}
       closeSheet();break;}
     case "menu-add-playlist":openAddToPlaylist(id);break;
+    case "menu-instrumental":{
+      const s=songById(id);
+      if(s){s.instrumental=!s.instrumental;await dbPut("songs",s);renderAllLists();
+        toast(s.instrumental?"加入純音樂 🎹":"移出純音樂");}
+      closeSheet();break;}
+    case "instrumental-add-songs":openInstrumentalPicker();break;
     case "menu-edit":openEditSong(id);break;
     case "menu-delete":{
       const s=songById(id);
