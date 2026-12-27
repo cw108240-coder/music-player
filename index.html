@@ -132,6 +132,9 @@ main{max-width:860px;margin:0 auto;padding:18px 16px 8px}
 .lib-actions{display:flex;gap:9px;margin-top:14px;flex-wrap:wrap;align-items:center}
 .lib-actions select{background:var(--card);border:1px solid var(--line);border-radius:999px;
   padding:9px 12px;font-weight:700;font-size:14px;min-height:42px}
+.sort-dir{background:var(--card);border:1px solid var(--line);border-radius:999px;
+  min-width:46px;min-height:42px;font-size:16px;cursor:pointer;padding:0 10px}
+.sort-dir:active{transform:scale(.95)}
 .count-line{color:var(--muted);font-size:13.5px;margin-top:12px}
 
 /* ---------- browse grid ---------- */
@@ -604,7 +607,7 @@ const dbGet=(store,key)=>reqP(db.transaction(store).objectStore(store).get(key))
 /* ================= state ================= */
 const S={
   songs:[],playlists:[],history:[],
-  view:"library",libFilter:"all",libSort:"recent",libQuery:"",
+  view:"library",libFilter:"all",libSort:localStorage.getItem("libSort")||"recent",libSortDir:localStorage.getItem("libSortDir")||"up",libQuery:"",
   browseMode:"artists",browseQuery:"",detail:null,
   playlistDetail:null,
   queue:[],qIndex:-1,queueLabel:"",shuffle:false,repeat:"off",speed:1,
@@ -690,7 +693,8 @@ function filteredLibrary(){
     artist:(a,b)=>artistStr(a).localeCompare(artistStr(b),"zh-Hant")||a.title.localeCompare(b.title,"zh-Hant"),
     plays:(a,b)=>(b.playCount||0)-(a.playCount||0)||b.addedAt-a.addedAt
   };
-  return list.sort(by[S.libSort]||by.recent);
+  const cmp=by[S.libSort]||by.recent;
+  return list.sort((a,b)=>S.libSortDir==="down"?-cmp(a,b):cmp(a,b));
 }
 function renderLibrary(){
   const box=$("#libContent");
@@ -711,7 +715,8 @@ function renderLibrary(){
       '<option value="title"'+(S.libSort==="title"?" selected":"")+'>依歌名</option>'+
       '<option value="artist"'+(S.libSort==="artist"?" selected":"")+'>依歌手</option>'+
       '<option value="plays"'+(S.libSort==="plays"?" selected":"")+'>最常聽</option>'+
-    '</select></div>';
+    '</select>'+
+    '<button class="sort-dir" id="libSortDir" aria-label="排序方向" title="'+(S.libSortDir==="down"?"目前⬇️反序，點一下換⬆️":"目前⬆️正序，點一下換⬇️")+'">'+(S.libSortDir==="down"?"⬇️":"⬆️")+'</button></div>';
   if(!list.length){
     html+='<div class="empty"><h2>找不到符合的歌</h2><p>換個關鍵字試試，或先匯入更多音樂。</p></div>';
   }else{
@@ -720,7 +725,9 @@ function renderLibrary(){
   }
   box.innerHTML=html;
   const sel=$("#libSort");
-  if(sel)sel.addEventListener("change",()=>{S.libSort=sel.value;renderLibrary();});
+  if(sel)sel.addEventListener("change",()=>{S.libSort=sel.value;localStorage.setItem("libSort",S.libSort);renderLibrary();});
+  const dirBtn=$("#libSortDir");
+  if(dirBtn)dirBtn.addEventListener("click",()=>{S.libSortDir=S.libSortDir==="down"?"up":"down";localStorage.setItem("libSortDir",S.libSortDir);renderLibrary();});
 }
 
 /* ================= browse artists / albums ================= */
