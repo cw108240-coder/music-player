@@ -716,6 +716,11 @@ function albumDisplayNumbers(songs){
     return n!==null?{no:n,auto:false}:{no:next++,auto:true};
   });
 }
+/* 專輯封面：依曲目編號排序後第一首的封面；第一首沒封面就往後找有封面的，都沒有才用第一首的預設封面 */
+function albumCoverSong(songs){
+  const sorted=(songs||[]).slice().sort(albumTrackCompare);
+  return sorted.find(s=>s.coverBlob)||sorted[0]||null;
+}
 function songRow(song,opts){
   opts=opts||{};
   const isCur=song.id===S.currentId;
@@ -874,7 +879,7 @@ function renderBrowse(){
     if(q)entries=entries.filter(([n,songs])=>(n+" "+songs.map(artistStr).join(" ")).toLowerCase().includes(q));
     html+='<div class="count-line">共 '+entries.length+' 張專輯</div><div class="grid">'+
       entries.map(([name,songs])=>{
-        const withCover=songs.find(s=>s.coverBlob)||songs[0];
+        const withCover=albumCoverSong(songs);
         const artists=[...new Set(songs.flatMap(s=>s.artists||[]))];
         return '<button class="tile" data-action="open-album" data-name="'+esc(name)+'">'+
           coverHTML(withCover)+
@@ -903,7 +908,7 @@ function detailSongs(){
 function renderDetail(box){
   const songs=detailSongs();
   const isArtist=S.detail.type==="artist";
-  const withCover=songs.find(s=>s.coverBlob)||songs[0];
+  const withCover=isArtist?(songs.find(s=>s.coverBlob)||songs[0]):albumCoverSong(songs);
   const totalSec=songs.reduce((a,s)=>a+(s.duration||0),0);
   const displayNos=isArtist?[]:albumDisplayNumbers(songs);
   let chips="";
@@ -1068,8 +1073,9 @@ function rankNameHTML(item,i,kind){
   const action=kind==="artist"?'data-action="report-open-artist" data-name="'+esc(item.name)+'"'
     :'data-action="report-open-album" data-name="'+esc(item.name)+'"';
   const fake={title:item.name,artists:[item.name]};
+  const coverSong=kind==="album"?(albumCoverSong(albumMap().get(item.name)||[])||fake):fake;
   return '<div class="rank-row" '+action+'><span class="rank num">'+(i+1)+'</span>'+
-    coverHTML(fake,kind==="artist"?"avatar":"")+
+    coverHTML(coverSong,kind==="artist"?"avatar":"")+
     '<div class="meta"><div class="t">'+esc(item.name)+'</div>'+
     '<div class="s">'+fmtLong(item.seconds)+'</div></div>'+
     '<div class="n"><b class="num">'+item.count+'</b> 次</div></div>';
