@@ -108,6 +108,11 @@ main{max-width:860px;margin:0 auto;padding:18px 16px 8px}
 .song.playing .title{color:var(--accent)}
 .song .artist{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .song .dur{color:var(--muted);font-size:13px;flex:none}
+.song .track-no{width:30px;flex:none;text-align:center;font-weight:800;font-size:16px;color:var(--accent)}
+.song .track-no.auto{color:var(--muted);font-weight:700}
+.field input[type=number]{width:100%;background:var(--card);border:1.5px solid var(--line);
+  border-radius:14px;padding:12px 14px;font-size:16px;outline:none}
+.field input[type=number]:focus{border-color:var(--accent2)}
 .song .fav{color:var(--pink);flex:none;display:flex}
 .song .fav svg{width:17px;height:17px}
 .eq{display:flex;gap:2.5px;align-items:flex-end;height:16px;flex:none}
@@ -687,6 +692,30 @@ function closeSheet(){$("#overlay").classList.remove("open");$("#sheet").innerHT
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeSheet();});
 
 /* ================= song row ================= */
+/* 專輯曲目編號：trackNo 是正整數才算有設定（舊資料沒這欄位也相容）。
+   專輯內有編號的依編號排前面，沒編號的依加入順序排後面並自動接號顯示。 */
+function validTrackNo(song){
+  const n=Number(song&&song.trackNo);
+  return Number.isInteger(n)&&n>0?n:null;
+}
+function parseTrackNoInput(v){
+  const n=parseInt(String(v==null?"":v).trim(),10);
+  return Number.isInteger(n)&&n>0?n:null;
+}
+function albumTrackCompare(a,b){
+  const ta=validTrackNo(a),tb=validTrackNo(b);
+  if(ta!==null&&tb!==null)return ta-tb||(a.addedAt||0)-(b.addedAt||0)||a.title.localeCompare(b.title,"zh-Hant");
+  if(ta!==null)return -1;
+  if(tb!==null)return 1;
+  return (a.addedAt||0)-(b.addedAt||0)||a.title.localeCompare(b.title,"zh-Hant");
+}
+function albumDisplayNumbers(songs){
+  let next=Math.max(0,...songs.map(s=>validTrackNo(s)||0))+1;
+  return songs.map(s=>{
+    const n=validTrackNo(s);
+    return n!==null?{no:n,auto:false}:{no:next++,auto:true};
+  });
+}
 function songRow(song,opts){
   opts=opts||{};
   const isCur=song.id===S.currentId;
@@ -700,6 +729,7 @@ function songRow(song,opts){
       '<button class="row-btn" data-action="song-menu" data-id="'+song.id+'" aria-label="歌曲選項">'+icon("dots")+'</button>';
   }
   return '<div class="song'+(isCur?" playing":"")+'" data-action="play-song" data-id="'+song.id+'" data-context="'+esc(opts.context||"library")+'">'+
+    (opts.trackNo!=null?'<span class="track-no num'+(opts.trackNoAuto?" auto":"")+'" aria-label="第 '+opts.trackNo+' 首">'+opts.trackNo+'</span>':"")+
     coverHTML(song)+
     '<div class="meta"><div class="title">'+esc(song.title)+'</div>'+
     '<div class="artist">'+esc(artistStr(song))+(song.album?' · '+esc(song.album):"")+'</div></div>'+
@@ -868,14 +898,14 @@ function detailSongs(){
   if(!S.detail)return[];
   if(S.detail.type==="artist")return (artistMap().get(S.detail.name)||[]).slice()
     .sort((a,b)=>a.title.localeCompare(b.title,"zh-Hant"));
-  return (albumMap().get(S.detail.name)||[]).slice()
-    .sort((a,b)=>((a.trackNo||99)-(b.trackNo||99))||a.title.localeCompare(b.title,"zh-Hant"));
+  return (albumMap().get(S.detail.name)||[]).slice().sort(albumTrackCompare);
 }
 function renderDetail(box){
   const songs=detailSongs();
   const isArtist=S.detail.type==="artist";
   const withCover=songs.find(s=>s.coverBlob)||songs[0];
   const totalSec=songs.reduce((a,s)=>a+(s.duration||0),0);
+  const displayNos=isArtist?[]:albumDisplayNumbers(songs);
   let chips="";
   if(isArtist){
     const albums=[...new Set(songs.map(s=>s.album).filter(Boolean))];
@@ -893,7 +923,12 @@ function renderDetail(box){
     '<div class="lib-actions">'+
     '<button class="btn primary small" data-action="play-all" data-context="detail">'+icon("play")+'播放全部</button>'+
     '<button class="btn ghost small" data-action="shuffle-all" data-context="detail">'+icon("shuffle")+'隨機播放</button></div>'+
-    '<div class="list">'+songs.map(s=>songRow(s,{context:"detail"})).join("")+'</div>';
+    (!isArtist?'<div class="count-line">依曲目編號排序；沒設定編號的依加入順序排在後面，編號會自動接上。點歌曲右邊 ⋯ → 編輯，可以改編號。</div>':"")+
+    '<div class="list">'+(isArtist
+      ? songs.map(s=>songRow(s,{context:"detail"})).join("")
+      : songs.map((s,i)=>{const d=displayNos[i];
+          return songRow(s,{context:"detail",trackNo:d.no,trackNoAuto:d.auto});}).join("")
+    )+'</div>';
 }
 
 /* ================= playlists ================= */
@@ -1561,7 +1596,7 @@ async function importOneFile(file,existingKeys,library){
     title:((tags&&tags.title)||fromName.title||file.name).trim(),
     artists:splitArtists(artistRaw),
     album:((tags&&tags.album)||"").trim(),
-    trackNo:tags&&tags.track?parseInt(tags.track)||null:null,
+    trackNo:tags&&tags.track?parseTrackNoInput(tags.track):null,
     duration:duration||0,
     fileName:file.name,fileSize:file.size,mime:file.type||"",
     audioBlob:file,coverBlob:coverBlob,
@@ -1666,7 +1701,7 @@ document.addEventListener("drop",e=>{
 function openSongMenu(id){
   const song=songById(id);if(!song)return;
   openSheet('<h2>'+esc(song.title)+'</h2><div class="sub">'+esc(artistStr(song))+
-    (song.album?' · '+esc(song.album):"")+' · '+fmtTime(song.duration)+
+    (song.album?' · '+esc(song.album):"")+(validTrackNo(song)?' · 第 '+validTrackNo(song)+' 首':"")+' · '+fmtTime(song.duration)+
     (song.playCount?' · 聽過 '+song.playCount+' 次':"")+'</div>'+
     '<div style="margin-top:12px">'+
     '<button class="menu-item" data-action="menu-play" data-id="'+id+'">'+icon("play")+'播放</button>'+
@@ -1701,6 +1736,9 @@ function openEditSong(id){
       '公演曲可以打隊伍名（例如 TEAM HII），總選曲打「十一選 - TOP32」，報告會分開計算。寫法固定，統計才不會拆成兩個人。</div></div>'+
     '<div class="field"><label for="editAlbum">專輯</label>'+
       '<input type="text" id="editAlbum" value="'+esc(song.album||"")+'" placeholder="沒有專輯可以留空"></div>'+
+    '<div class="field"><label for="editTrackNo">專輯曲目編號（第幾首）</label>'+
+      '<input type="number" id="editTrackNo" min="1" step="1" inputmode="numeric" value="'+(validTrackNo(song)||"")+'" placeholder="例如 1、2、3；留空自動排在後面">'+
+      '<div class="tip">專輯頁面會依這個編號由小到大排序並顯示在歌曲左邊；沒填的歌依加入順序排在有編號的後面，顯示編號自動接上。</div></div>'+
     '<div class="field"><label for="editLyrics">歌詞（LRC 時間軸格式會自動滾動）</label>'+
       '<textarea id="editLyrics" placeholder="[00:12.50]第一句歌詞&#10;[00:16.00]原詞 / 中文翻譯（外語歌可以這樣雙行）">'+esc(song.lyrics||"")+'</textarea>'+
       '<div style="display:flex;gap:9px;margin-top:10px;flex-wrap:wrap">'+
@@ -1795,6 +1833,7 @@ async function saveEditSong(){
   song.title=$("#editTitle").value.trim()||song.title;
   song.artists=editState.artists.slice();
   song.album=$("#editAlbum").value.trim();
+  song.trackNo=parseTrackNoInput($("#editTrackNo").value);
   song.lyrics=$("#editLyrics").value;
   song.library=songLibrary(song);delete song.instrumental;
   song.lyricsOffset=editState.offset||0;
@@ -2279,6 +2318,7 @@ function exportBackup(){
   const data={
     app:"en-music-standalone",version:1,exportedAt:new Date().toISOString(),
     songs:S.songs.map(s=>({key:keyOf(s),library:songLibrary(s),title:s.title,artists:s.artists,album:s.album,
+      trackNo:validTrackNo(s),
       lyrics:s.lyrics,lyricsOffset:s.lyricsOffset,favorite:s.favorite,playCount:s.playCount})),
     playlists:S.playlists.map(pl=>({name:pl.name,
       songKeys:pl.songIds.map(id=>{const s=songById(id);return s?keyOf(s):null;}).filter(Boolean)})),
@@ -2308,6 +2348,7 @@ $("#backupInput").addEventListener("change",async e=>{
     for(const bs of data.songs||[]){
       const s=(bs.library?byKeyLib.get(bs.library+"|"+bs.key):null)||byKey.get(bs.key);if(!s)continue;
       s.title=bs.title||s.title;s.artists=bs.artists||s.artists;s.album=bs.album||"";
+      if("trackNo" in bs)s.trackNo=parseTrackNoInput(bs.trackNo);
       s.lyrics=bs.lyrics||s.lyrics;s.lyricsOffset=bs.lyricsOffset||0;
       s.favorite=!!bs.favorite;s.playCount=Math.max(s.playCount||0,bs.playCount||0);
       await dbPut("songs",s);matched++;
