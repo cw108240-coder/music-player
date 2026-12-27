@@ -332,6 +332,9 @@ input[type=range]{flex:1;accent-color:var(--accent);height:36px;cursor:pointer;m
 #lyricsBox .line{padding:13px 4px;font-size:20px;line-height:1.5;color:rgba(255,255,255,.45);
   font-weight:700;border-radius:10px;cursor:pointer;transition:color .25s,font-size .25s}
 #lyricsBox .line.active{color:#fff;font-weight:900;font-size:26px}
+#lyricsBox .line .trans{display:block;font-size:15px;font-weight:600;line-height:1.45;
+  color:rgba(255,255,255,.38);margin-top:3px}
+#lyricsBox .line.active .trans{font-size:17px;color:rgba(255,255,255,.72)}
 #lyricsBox .plain{white-space:pre-wrap;line-height:2;font-size:18px;padding:12px 2px;
   color:rgba(255,255,255,.88);font-weight:600}
 #lyricsBox .none{text-align:center;color:rgba(255,255,255,.75);padding:48px 10px;line-height:1.9;font-size:16px}
@@ -1389,8 +1392,13 @@ function renderLyrics(){
   const sameSong=box.dataset.songId===songId&&box.children.length>0;
   const prevScroll=box.scrollTop;
   if(S.lyricsLines.length){
-    box.innerHTML=S.lyricsLines.map((l,i)=>
-      '<div class="line" data-action="lyric-seek" data-i="'+i+'">'+esc(l.text)+'</div>').join("");
+    box.innerHTML=S.lyricsLines.map((l,i)=>{
+      const parts=l.text.split(" / ");
+      const inner=parts.length>1
+        ? '<span class="orig">'+esc(parts[0].trim())+'</span><span class="trans">'+esc(parts.slice(1).join(" / ").trim())+'</span>'
+        : esc(l.text);
+      return '<div class="line" data-action="lyric-seek" data-i="'+i+'">'+inner+'</div>';
+    }).join("");
   }else if(S.lyricsPlain){
     box.innerHTML='<div class="plain">'+esc(S.lyricsPlain)+'</div>';
   }else{
@@ -1658,7 +1666,7 @@ function openEditSong(id){
     '<div class="field"><label for="editAlbum">專輯</label>'+
       '<input type="text" id="editAlbum" value="'+esc(song.album||"")+'" placeholder="沒有專輯可以留空"></div>'+
     '<div class="field"><label for="editLyrics">歌詞（LRC 時間軸格式會自動滾動）</label>'+
-      '<textarea id="editLyrics" placeholder="[00:12.50]第一句歌詞&#10;[00:16.00]第二句歌詞">'+esc(song.lyrics||"")+'</textarea>'+
+      '<textarea id="editLyrics" placeholder="[00:12.50]第一句歌詞&#10;[00:16.00]原詞 / 中文翻譯（外語歌可以這樣雙行）">'+esc(song.lyrics||"")+'</textarea>'+
       '<div style="display:flex;gap:9px;margin-top:10px;flex-wrap:wrap">'+
       '<button class="btn ghost small" data-action="edit-lrc-pick">'+icon("upload")+'匯入 .lrc 檔</button>'+
       '<button class="btn ghost small" data-action="lyrics-offset" data-d="-0.5">歌詞提前 0.5 秒</button>'+
