@@ -210,6 +210,75 @@ main{max-width:860px;margin:0 auto;padding:18px 16px 8px}
 .spotlight .big-star{position:absolute;right:-14px;top:-14px;width:110px;height:110px;color:var(--cream);opacity:.5;transform:rotate(18deg)}
 .spotlight .big-star svg{width:100%;height:100%}
 
+/* ---------- report highlight cards (QQ 風卡片) ---------- */
+.hero-card{background:linear-gradient(150deg,var(--accent-soft),var(--card) 62%);border:1px solid var(--line);
+  border-radius:24px;padding:20px;margin-top:14px;box-shadow:var(--shadow)}
+.hero-card .k{color:var(--muted);font-size:13.5px;font-weight:700;letter-spacing:.06em}
+.hero-big{font-size:34px;font-weight:800;line-height:1.25;margin:6px 0 2px}
+.hero-big .num{font-size:52px;color:var(--accent);line-height:1}
+.hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.hero-stat{background:color-mix(in srgb,var(--card) 72%,transparent);border:1px solid var(--line);
+  border-radius:15px;padding:10px 6px;text-align:center;min-width:0}
+.hero-stat .v{font-size:20px;font-weight:800;line-height:1.15;white-space:nowrap}
+.hero-stat .v small{font-size:12px;color:var(--muted);font-weight:700}
+.hero-stat .kk{color:var(--muted);font-size:11.5px;font-weight:700;margin-top:3px;white-space:nowrap}
+@media(max-width:380px){.hero-big{font-size:28px}.hero-big .num{font-size:42px}.hero-stat .v{font-size:17px}}
+.line-chart{width:100%;height:auto;display:block;margin-top:6px}
+.line-chart .axis{font-size:15px;fill:var(--muted);font-weight:700}
+.line-chart .peak-lab{font-size:16px;fill:var(--accent);font-weight:900}
+.summary-card{background:var(--card);border:1px solid var(--line);border-radius:20px;
+  padding:17px;margin-top:14px;line-height:1.85;font-size:15px}
+.summary-card h3{margin:0 0 7px;font-size:17px}
+.summary-card b{color:var(--accent)}
+.hl-head{margin:22px 2px 0}
+.hl-head h2{margin:0;font-size:21px;font-weight:900}
+.hl-head .sub{color:var(--muted);font-size:13px;margin-top:3px}
+.hl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:13px}
+.hl-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:15px;
+  min-width:0;overflow:hidden;display:flex;flex-direction:column}
+.hl-card.clickable{cursor:pointer}
+.hl-card.clickable:active{background:var(--accent-soft)}
+.hl-k{color:var(--muted);font-size:12.5px;font-weight:700;letter-spacing:.04em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.hl-big{font-size:25px;font-weight:900;line-height:1.3;margin:5px 0 3px;word-break:break-word}
+.hl-big .num{color:var(--accent)}
+.hl-title{font-weight:800;font-size:16.5px;line-height:1.4;margin-top:9px;word-break:break-word;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hl-sub{color:var(--muted);font-size:13px;line-height:1.65;margin-top:4px;word-break:break-word}
+.hl-note{color:var(--muted);font-size:11.5px;line-height:1.6;margin-top:auto;padding-top:9px}
+.hl-card .cover.hl-cover{width:100%;aspect-ratio:1;height:auto;border-radius:15px;margin-top:9px}
+.hl-card .cover.hl-cover .cover-char{font-size:46px}
+.hl-card .cover.hl-ava{width:76px;height:76px;border-radius:50%;margin-top:9px}
+.hl-card .cover.hl-ava .cover-char{font-size:32px}
+.hl-empty{color:var(--muted);font-size:13.5px;line-height:1.75;margin-top:9px}
+.kw-big{font-size:44px;font-weight:900;color:var(--accent);line-height:1.25;margin:10px 0 2px;
+  text-align:center;letter-spacing:.08em}
+.month-strip{display:flex;gap:13px;overflow-x:auto;padding:12px 2px 6px;scrollbar-width:none}
+.month-strip::-webkit-scrollbar{display:none}
+.month-item{flex:0 0 104px;min-width:0;cursor:pointer;text-align:center}
+.month-item .cover{width:104px;height:104px;border-radius:16px;position:relative}
+.month-item .cover .cover-char{font-size:40px}
+.month-badge{position:absolute;right:6px;bottom:6px;background:var(--cream);color:#6b5510;
+  font-size:11.5px;font-weight:900;border-radius:7px;padding:2px 7px;z-index:2}
+.month-item .mt{font-weight:700;font-size:13.5px;margin-top:8px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.month-item .ms{color:var(--muted);font-size:12px;margin-top:2px}
+.avatar-stack{display:flex;margin-top:11px}
+.avatar-stack .cover{width:52px;height:52px;border-radius:50%;border:2.5px solid var(--card);margin-left:-13px}
+.avatar-stack .cover:first-child{margin-left:0}
+.avatar-stack .cover .cover-char{font-size:20px}
+.star-map{position:relative;height:148px;margin-top:8px}
+.star-map .bubble{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  text-align:center;color:#fff;font-weight:800;overflow:hidden;padding:3px;line-height:1.25;
+  transform:translate(-50%,-50%)}
+.star-map .bubble span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.bucket-bars{display:flex;flex-direction:column;gap:6px;margin-top:11px}
+.bucket-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-weight:700}
+.bucket-row .bl2{width:34px;flex:none}
+.bucket-row .track{flex:1;height:9px;border-radius:6px;background:var(--accent-soft);overflow:hidden;min-width:0}
+.bucket-row .fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+.bucket-row .bp{width:38px;flex:none;text-align:right}
+
 /* ---------- bottom nav + mini player ---------- */
 #bottomNav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--card) 92%,transparent);
   backdrop-filter:blur(14px);border-top:1px solid var(--line);
@@ -294,9 +363,9 @@ input[type=range]{flex:1;accent-color:var(--accent);height:36px;cursor:pointer;m
 .repeat-one{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;font-size:10px;
   font-weight:900;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .player-tools{display:flex;justify-content:center;gap:6px;margin-top:14px;flex-wrap:wrap}
-.player-tools button{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:700;
+.player-tools button,.player-tools a{display:inline-flex;text-decoration:none;align-items:center;gap:6px;color:var(--muted);font-weight:700;
   font-size:14px;padding:9px 13px;border-radius:999px;min-height:42px}
-.player-tools button svg{width:19px;height:19px}
+.player-tools button svg,.player-tools a svg{width:19px;height:19px}
 .player-tools button.on{color:var(--accent);background:var(--accent-soft)}
 /* 歌詞模式:封面模糊放大當背景(接近封面純色漸層),白字大歌詞 */
 #lyricsBg{position:absolute;inset:0;z-index:0;display:none;overflow:hidden;background:#241b36}
@@ -382,6 +451,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:36px;cursor:pointer;m
 .cover-edit .btns{display:flex;flex-direction:column;gap:9px;flex:1}
 .sheet-actions{display:flex;gap:10px;margin-top:22px}
 .sheet-actions .btn{flex:1}
+a.menu-item{text-decoration:none;color:inherit;box-sizing:border-box}
 .menu-item{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:14px 8px;
   font-size:16.5px;font-weight:700;border-radius:14px;min-height:54px}
 .menu-item:active{background:var(--accent-soft)}
@@ -516,6 +586,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:36px;cursor:pointer;m
     <div class="player-tools">
       <button data-action="toggle-lyrics" id="lyricsBtn"></button>
       <button data-action="add-current-to-playlist" id="pAddBtn"></button>
+      <a id="pSearchBtn" target="_blank" rel="noopener" aria-label="上網查這首歌"></a>
       <button data-action="cycle-speed" id="speedBtn"></button>
     </div>
     <div id="lyricsWrap">
@@ -562,6 +633,11 @@ function splitArtists(str){
     .map(s=>s.trim()).filter(Boolean);
 }
 function artistStr(song){return (song.artists&&song.artists.length)?song.artists.join("、"):"未知歌手";}
+function webSearchUrl(song){
+  const artists=(song.artists||[]).filter(a=>a&&a!=="未知歌手");
+  const q=song.title+(artists.length?" "+artists.join(" "):"");
+  return "https://www.google.com/search?q="+encodeURIComponent(q);
+}
 let toastTimer=null;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),3200);}
@@ -617,6 +693,7 @@ $("#nextBtn").innerHTML=icon("next");
 $("#shuffleBtn").innerHTML=icon("shuffle");
 $("#lyricsBtn").innerHTML=icon("lyrics")+"歌詞";
 $("#pAddBtn").innerHTML=icon("list")+"加入歌單";
+$("#pSearchBtn").innerHTML=icon("globe")+"上網查";
 
 /* ================= IndexedDB ================= */
 let db=null;
@@ -697,6 +774,12 @@ $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeSheet
 function validTrackNo(song){
   const n=Number(song&&song.trackNo);
   return Number.isInteger(n)&&n>0?n:null;
+}
+function parseYearInput(v){
+  const m=String(v==null?"":v).match(/(1[5-9]\d\d|20\d\d)/);
+  if(!m)return null;
+  const y=parseInt(m[1],10);
+  return y>=1500&&y<=new Date().getFullYear()+1?y:null;
 }
 function parseTrackNoInput(v){
   const n=parseInt(String(v==null?"":v).trim(),10);
@@ -1080,6 +1163,383 @@ function rankNameHTML(item,i,kind){
     '<div class="s">'+fmtLong(item.seconds)+'</div></div>'+
     '<div class="n"><b class="num">'+item.count+'</b> 次</div></div>';
 }
+/* ---- 高光時刻卡片（QQ 風，全部用真實紀錄計算） ---- */
+function fmtMD(ts){const d=new Date(ts);return (d.getMonth()+1)+" 月 "+d.getDate()+" 日";}
+function fmtHM(ts){const d=new Date(ts);
+  return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+function fmtDateHM(ts){return fmtMD(ts)+" "+fmtHM(ts);}
+function relTime(ts){
+  const diff=Date.now()-ts;
+  if(diff<0)return fmtDateHM(ts);
+  const min=Math.floor(diff/60000);
+  if(min<1)return "剛剛播放了";
+  if(min<60)return min+" 分鐘前播放了";
+  const h=Math.floor(min/60);
+  if(h<24)return h+" 小時前播放了";
+  const d=Math.floor(h/24);
+  if(d<30)return d+" 天前播放了";
+  const dt=new Date(ts);
+  return dt.getFullYear()+" 年 "+fmtMD(ts)+" 播放了";
+}
+function dayKeyOf(ts){const d=new Date(ts);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function artistCoverSong(name){
+  const songs=S.songs.filter(s=>(s.artists||[]).includes(name));
+  return songs.find(s=>s.coverBlob)||songs[0]||{title:name,artists:[name]};
+}
+function playAttrs(songId){return songId&&songById(songId)
+  ?' data-action="play-song" data-id="'+songId+'" data-context="report"':"";}
+function hlCard(k,inner,attrs){
+  return '<div class="hl-card'+(attrs?' clickable':"")+'"'+(attrs||"")+'>'+
+    '<div class="hl-k">'+esc(k)+'</div>'+inner+'</div>';
+}
+function lineChartHTML(buckets){
+  const W=640,H=210,padL=26,padR=26,padT=34,padB=34;
+  const max=Math.max(1,...buckets.map(b=>b.value));
+  const n=buckets.length;
+  const x=i=>n===1?W/2:padL+i*(W-padL-padR)/(n-1);
+  const y=v=>padT+(1-v/max)*(H-padT-padB);
+  const pts=buckets.map((b,i)=>[x(i),y(b.value)]);
+  let d="M"+pts[0][0].toFixed(1)+","+pts[0][1].toFixed(1);
+  for(let i=0;i<pts.length-1;i++){
+    const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];
+    const c1x=p1[0]+(p2[0]-p0[0])/6,c1y=p1[1]+(p2[1]-p0[1])/6;
+    const c2x=p2[0]-(p3[0]-p1[0])/6,c2y=p2[1]-(p3[1]-p1[1])/6;
+    d+=" C"+c1x.toFixed(1)+","+c1y.toFixed(1)+" "+c2x.toFixed(1)+","+c2y.toFixed(1)+
+      " "+p2[0].toFixed(1)+","+p2[1].toFixed(1);
+  }
+  const peakI=buckets.reduce((a,b,i)=>b.value>buckets[a].value?i:a,0);
+  const peak=buckets[peakI];
+  const area=d+" L"+pts[n-1][0].toFixed(1)+","+(H-padB)+" L"+pts[0][0].toFixed(1)+","+(H-padB)+" Z";
+  const labX=clamp(pts[peakI][0],70,W-70);
+  return '<svg class="line-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="趨勢折線圖">'+
+    '<path d="'+area+'" fill="var(--accent-soft)" opacity="0.65"/>'+
+    '<path d="'+d+'" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/>'+
+    pts.map((p,i)=>buckets[i].value?'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+
+      '" r="'+(i===peakI?8:4.5)+'" fill="var(--card)" stroke="var(--accent)" stroke-width="4"><title>'+
+      esc(buckets[i].title||buckets[i].label)+'</title></circle>':"").join("")+
+    (peak.value?'<text class="peak-lab" x="'+labX.toFixed(1)+'" y="'+Math.max(20,pts[peakI][1]-16).toFixed(1)+
+      '" text-anchor="middle">'+esc(peak.title||peak.label)+'</text>':"")+
+    buckets.map((b,i)=>b.label?'<text class="axis" x="'+x(i).toFixed(1)+'" y="'+(H-8)+
+      '" text-anchor="middle">'+esc(b.label)+'</text>':"").join("")+
+    '</svg>';
+}
+const LYRIC_STOP=new Set(("我們 你們 他們 她們 什麼 沒有 一個 這個 那個 就是 不是 也是 還是 還有 已經 自己 知道 時候 現在 這樣 那樣 怎麼 為什麼 如果 因為 所以 但是 可以 不要 想要 覺得 真的 好像 一直 一起 一樣 一些 一切 一天 一年 一生 一次 一下 一點 我們 你我 我你 他的 她的 我的 你的 這裡 那裡 哪裡 什麼時候 會不會 是不是 有沒有 能不能 會不會 不要再 不會 不能 不想 不再 不是嗎 對不對 "+
+"我们 你们 他们 她们 什么 没有 一个 这个 那个 就是 不是 也是 还是 还有 已经 自己 知道 时候 现在 这样 那样 怎么 为什么 如果 因为 所以 但是 可以 不要 想要 觉得 真的 好像 一直 一起 一样 一些 一切 一天 一年 一生 一次 一下 一点 你我 我你 他的 她的 我的 你的 这里 那里 哪里 会不会 是不是 有没有 能不能 不会 不能 不想 不再").split(/\s+/));
+function lyricKeyword(agg){
+  const counts=new Map();let songsWithLyrics=0;
+  for(const item of agg.topSongs){
+    const song=songById(item.songId);
+    if(!song||!song.lyrics||!song.lyrics.trim())continue;
+    songsWithLyrics++;
+    const text=song.lyrics.split(/\r?\n/).map(line=>{
+      const clean=line.replace(/\[[^\]]*\]/g,"").trim();
+      return clean.split(/\s+\/\s+/)[0];
+    }).join("\n");
+    for(const seq of text.match(/[\u4e00-\u9fff]+/g)||[]){
+      const chars=[...seq];
+      for(let i=0;i<chars.length-1;i++){
+        const w=chars[i]+chars[i+1];
+        if(LYRIC_STOP.has(w))continue;
+        counts.set(w,(counts.get(w)||0)+item.count);
+      }
+    }
+  }
+  let best=null;
+  for(const [w,c] of counts)if(!best||c>best.count)best={word:w,count:c};
+  return {best,songsWithLyrics};
+}
+function reportInsights(agg,start,end){
+  const valid=agg.valid;
+  const ins={};
+  /* 聽歌天數 / 最熱鬧的一天 / 連續天數 */
+  const byDay=new Map();
+  for(const e of valid){
+    const k=dayKeyOf(e.startedAt);
+    if(!byDay.has(k))byDay.set(k,{key:k,ts:e.startedAt,count:0,seconds:0});
+    const d=byDay.get(k);d.count++;d.seconds+=e.seconds||0;
+  }
+  ins.days=byDay.size;
+  ins.busiest=[...byDay.values()].sort((a,b)=>b.seconds-a.seconds||b.count-a.count)[0]||null;
+  const dayNums=[...byDay.keys()].map(k=>{
+    const [yy,mm,dd]=k.split("-").map(Number);
+    return Date.UTC(yy,mm-1,dd)/86400000;
+  }).sort((a,b)=>a-b);
+  let streak=dayNums.length?1:0,run=streak;
+  for(let i=1;i<dayNums.length;i++){
+    run=dayNums[i]===dayNums[i-1]+1?run+1:1;
+    streak=Math.max(streak,run);
+  }
+  ins.streak=streak;
+  /* 深夜：00:00–04:59 裡最深夜（時間最晚）的一次 */
+  const late=valid.filter(e=>new Date(e.startedAt).getHours()<5);
+  ins.lateNight=late.length?late.reduce((a,e)=>{
+    const t=new Date(e.startedAt),at=new Date(a.startedAt);
+    const mins=t.getHours()*60+t.getMinutes(),amins=at.getHours()*60+at.getMinutes();
+    return mins>amins||(mins===amins&&e.startedAt>a.startedAt)?e:a;
+  }):null;
+  /* 循環：同一天同一首播最多次 */
+  const byDaySong=new Map();
+  for(const e of valid){
+    const k=dayKeyOf(e.startedAt)+"|"+(e.songId||e.title);
+    if(!byDaySong.has(k))byDaySong.set(k,{event:e,count:0});
+    byDaySong.get(k).count++;
+  }
+  ins.loop=[...byDaySong.values()].sort((a,b)=>b.count-a.count)[0]||null;
+  if(ins.loop&&ins.loop.count<2)ins.loop=null;
+  /* 好久沒聽：期間結束前曾經常聽（>=2 次）、距參考點最久沒播 */
+  const ref=Math.min(Date.now(),end.getTime());
+  const allValid=S.history.filter(e=>(e.seconds||0)>=5&&e.startedAt<end.getTime());
+  const bySongAll=new Map();
+  for(const e of allValid){
+    const k=e.songId||e.title;
+    if(!bySongAll.has(k))bySongAll.set(k,{songId:e.songId,title:e.title,artists:e.artists||[],count:0,last:0});
+    const x=bySongAll.get(k);x.count++;x.last=Math.max(x.last,e.startedAt);
+  }
+  const gapCands=[...bySongAll.values()].filter(x=>x.count>=2&&ref-x.last>=86400000)
+    .sort((a,b)=>a.last-b.last);
+  ins.longGone=gapCands.length?Object.assign({},gapCands[0],
+    {gapDays:Math.floor((ref-gapCands[0].last)/86400000)}):null;
+  /* 我的軌跡 / 第一首 */
+  ins.latest=valid[valid.length-1]||null;
+  ins.first=valid[0]||null;
+  /* 口味多樣性：歌手分布熵 + 歌手數 */
+  const totalArtistPlays=agg.topArtists.reduce((a,x)=>a+x.count,0);
+  let entropy=0;
+  for(const a of agg.topArtists){
+    const p=a.count/totalArtistPlays;
+    if(p>0)entropy-=p*Math.log2(p);
+  }
+  const nA=agg.topArtists.length;
+  const evenness=nA>1?entropy/Math.log2(nA):0;
+  const breadth=nA>1?Math.min(1,Math.log2(nA)/Math.log2(20)):0;
+  ins.diversity=nA<=1?0:Math.round(100*(0.7*evenness+0.3*breadth));
+  const genres=new Set();
+  for(const item of agg.topSongs){
+    const song=songById(item.songId);
+    if(song&&song.genre)for(const g of String(song.genre).split(/[\/、,，;；|]/))
+      if(g.trim())genres.add(g.trim());
+  }
+  ins.genreCount=genres.size;
+  /* 聽歌時段偏好 */
+  const buckets=[
+    {name:"深夜",range:"23–04 點",count:0,test:h=>h>=23||h<5},
+    {name:"清晨",range:"05–08 點",count:0,test:h=>h>=5&&h<9},
+    {name:"白天",range:"09–16 點",count:0,test:h=>h>=9&&h<17},
+    {name:"晚間",range:"17–22 點",count:0,test:h=>h>=17&&h<23}
+  ];
+  const hourCount=Array(24).fill(0);
+  for(const e of valid){
+    const h=new Date(e.startedAt).getHours();
+    hourCount[h]++;
+    buckets.find(b=>b.test(h)).count++;
+  }
+  ins.timeBuckets=buckets;
+  ins.peakBucket=buckets.reduce((a,b)=>b.count>a.count?b:a,buckets[0]);
+  ins.peakHour=hourCount.reduce((a,c,i)=>c>hourCount[a]?i:a,0);
+  ins.timeLabel={深夜:"深夜型",清晨:"清晨型",白天:"白天型",晚間:"晚間型"}[ins.peakBucket.name];
+  /* 音樂年齡（估算）：有發行年份的歌，依播放次數加權平均歌齡 */
+  const refYear=new Date(Math.min(Date.now(),end.getTime()-1)).getFullYear();
+  let ageWeighted=0,agePlays=0,songsWithYear=0;
+  for(const item of agg.topSongs){
+    const song=songById(item.songId);
+    const yr=song?parseYearInput(song.year):null;
+    if(!yr)continue;
+    songsWithYear++;
+    ageWeighted+=Math.max(0,refYear-yr)*item.count;
+    agePlays+=item.count;
+  }
+  ins.musicAge=songsWithYear?{
+    age:Math.round(clamp(14+(ageWeighted/agePlays)*0.9,12,65)*10)/10,
+    avgSongAge:Math.round(ageWeighted/agePlays*10)/10,
+    songsWithYear,totalSongs:agg.uniqueSongs,plays:agePlays
+  }:null;
+  ins.keyword=lyricKeyword(agg);
+  return ins;
+}
+function monthlyFavHTML(agg){
+  const byMonth=new Map();
+  for(const e of agg.valid){
+    const m=new Date(e.startedAt).getMonth();
+    if(!byMonth.has(m))byMonth.set(m,new Map());
+    const mm=byMonth.get(m),k=e.songId||e.title;
+    if(!mm.has(k))mm.set(k,{songId:e.songId,title:e.title,artists:e.artists||[],count:0,seconds:0});
+    const x=mm.get(k);x.count++;x.seconds+=e.seconds||0;
+  }
+  const months=[...byMonth.entries()].sort((a,b)=>a[0]-b[0]).map(([m,mm])=>({
+    month:m+1,
+    top:[...mm.values()].sort((a,b)=>b.count-a.count||b.seconds-a.seconds)[0]
+  }));
+  if(!months.length)return "";
+  return '<div class="card"><h3>每月最愛歌曲</h3><div class="month-strip">'+
+    months.map(({month,top})=>{
+      const song=songById(top.songId);
+      return '<div class="month-item"'+playAttrs(top.songId)+'>'+
+        '<div style="position:relative">'+coverHTML(song||{title:top.title,artists:top.artists})+
+        '<span class="month-badge">'+month+'月</span></div>'+
+        '<div class="mt">'+esc(top.title)+'</div>'+
+        '<div class="ms">聽了 '+top.count+' 次</div></div>';
+    }).join("")+'</div></div>';
+}
+function highlightHTML(agg,start,end,ins){
+  const tab=S.reportTab;
+  const periodWord={day:"今日",month:"本月",year:"年度"}[tab];
+  const top=agg.topSongs[0],topArtist=agg.topArtists[0];
+  const cards=[];
+  /* 之歌 */
+  cards.push(hlCard(periodWord+"之歌",
+    '<div class="hl-big"><span class="num">'+top.count+'</span> 次</div>'+
+    coverHTML(songById(top.songId)||{title:top.title,artists:top.artists},"hl-cover")+
+    '<div class="hl-title">'+esc(top.title)+'</div>'+
+    '<div class="hl-sub">'+esc((top.artists||[]).join("、")||"未知歌手")+' · '+fmtLong(top.seconds)+'</div>',
+    playAttrs(top.songId)));
+  /* 歌手 */
+  if(topArtist)cards.push(hlCard(periodWord+"歌手",
+    '<div class="hl-big"><span class="num">'+topArtist.count+'</span> 次</div>'+
+    coverHTML(artistCoverSong(topArtist.name),"hl-ava")+
+    '<div class="hl-title">'+esc(topArtist.name)+'</div>'+
+    '<div class="hl-sub">聽了 '+fmtLong(topArtist.seconds)+'</div>',
+    ' data-action="report-open-artist" data-name="'+esc(topArtist.name)+'"'));
+  /* 深夜聽歌 */
+  if(ins.lateNight){
+    const e=ins.lateNight;
+    cards.push(hlCard(fmtMD(e.startedAt)+" 深夜聽歌",
+      '<div class="hl-big num">'+fmtHM(e.startedAt)+'</div>'+
+      coverHTML(songById(e.songId)||{title:e.title,artists:e.artists},"hl-cover")+
+      '<div class="hl-title">'+esc(e.title)+'</div>'+
+      '<div class="hl-sub">'+esc((e.artists||[]).join("、")||"未知歌手")+'</div>',
+      playAttrs(e.songId)));
+  }else{
+    cards.push(hlCard("深夜聽歌",
+      '<div class="hl-empty">'+({day:"今天",month:"本月",year:"今年"}[tab])+
+      '還沒有深夜聽歌紀錄（00:00–04:59）。<br>睡飽一點也很好 🌙</div>'));
+  }
+  /* 循環時刻 */
+  if(ins.loop){
+    const e=ins.loop.event;
+    cards.push(hlCard(fmtMD(e.startedAt)+" 循環",
+      '<div class="hl-big">×<span class="num">'+ins.loop.count+'</span></div>'+
+      coverHTML(songById(e.songId)||{title:e.title,artists:e.artists},"hl-cover")+
+      '<div class="hl-title">'+esc(e.title)+'</div>'+
+      '<div class="hl-sub">同一天聽了 '+ins.loop.count+' 次 · '+
+      esc((e.artists||[]).join("、")||"未知歌手")+'</div>',
+      playAttrs(e.songId)));
+  }else{
+    cards.push(hlCard("循環時刻",
+      '<div class="hl-empty">'+({day:"今天",month:"本月",year:"今年"}[tab])+
+      '還沒有同一天重複循環同一首歌的紀錄。</div>'));
+  }
+  /* 與你相伴 */
+  cards.push(hlCard("與你相伴",
+    '<div class="hl-big"><span class="num">'+agg.uniqueArtists+'</span> 位歌手</div>'+
+    '<div class="avatar-stack">'+agg.topArtists.slice(0,5).map(a=>
+      coverHTML(artistCoverSong(a.name),"avatar")).join("")+'</div>'+
+    '<div class="hl-sub">'+esc(agg.topArtists.slice(0,3).map(a=>a.name).join("、"))+
+    (agg.uniqueArtists>3?" 等":"")+'</div>'));
+  /* 歌手星圖 */
+  if(agg.topArtists.length>=2){
+    const spots=[[50,46],[24,30],[76,28],[30,72],[72,74],[14,58],[88,56],[52,16]];
+    const maxC=agg.topArtists[0].count;
+    const bubbles=agg.topArtists.slice(0,8).map((a,i)=>{
+      const size=Math.round(34+62*Math.sqrt(a.count/maxC));
+      const hue=hueOf(a.name);
+      return '<div class="bubble" title="'+esc(a.name)+' · '+a.count+' 次" style="left:'+spots[i][0]+
+        '%;top:'+spots[i][1]+'%;width:'+size+'px;height:'+size+'px;font-size:'+
+        (size>=64?13:size>=48?11:9.5)+'px;background:linear-gradient(135deg,hsl('+hue+
+        ',62%,72%),hsl('+((hue+45)%360)+',58%,54%))"><span>'+esc(a.name)+'</span></div>';
+    }).join("");
+    cards.push(hlCard("歌手星圖",
+      '<div class="star-map">'+bubbles+'</div>'+
+      '<div class="hl-note">圓泡越大，'+({day:"今天",month:"本月",year:"今年"}[tab])+'聽越多</div>'));
+  }
+  /* 歌詞關鍵詞 */
+  if(ins.keyword.best){
+    cards.push(hlCard("歌詞關鍵詞",
+      '<div class="kw-big">'+esc(ins.keyword.best.word)+'</div>'+
+      '<div class="hl-sub" style="text-align:center">加權出現約 <b class="num">'+
+      ins.keyword.best.count+'</b> 次</div>'+
+      '<div class="hl-note">依有歌詞的歌（'+ins.keyword.songsWithLyrics+
+      ' 首）歌詞出現次數 × 播放次數計算</div>'));
+  }else{
+    cards.push(hlCard("歌詞關鍵詞",
+      '<div class="hl-empty">聽過的歌還沒有歌詞資料，補上歌詞後這裡會出現最常唱到的詞。</div>'));
+  }
+  /* 好久沒聽（日報告省略） */
+  if(tab!=="day"){
+    if(ins.longGone){
+      const g=ins.longGone;
+      cards.push(hlCard("曾經常聽",
+        '<div class="hl-big" style="font-size:21px">好久沒聽的'+esc(g.title)+'</div>'+
+        coverHTML(songById(g.songId)||{title:g.title,artists:g.artists},"hl-cover")+
+        '<div class="hl-sub">上次聽是 '+fmtMD(g.last)+' · 已 '+g.gapDays+' 天沒聽<br>總共聽過 '+g.count+' 次</div>',
+        playAttrs(g.songId)));
+    }else{
+      cards.push(hlCard("曾經常聽",
+        '<div class="hl-empty">還沒有「曾經常聽、後來很久沒播」的歌，紀錄再多一點就會出現。</div>'));
+    }
+  }
+  /* 我的軌跡 */
+  if(ins.latest){
+    const e=ins.latest;
+    cards.push(hlCard("我的軌跡",
+      '<div class="hl-big" style="font-size:21px">'+esc(relTime(e.startedAt))+'</div>'+
+      coverHTML(songById(e.songId)||{title:e.title,artists:e.artists},"hl-cover")+
+      '<div class="hl-title">'+esc(e.title)+'</div>'+
+      '<div class="hl-sub">'+fmtDateHM(e.startedAt)+' · '+
+      esc((e.artists||[]).join("、")||"未知歌手")+'</div>',
+      playAttrs(e.songId)));
+  }
+  /* 口味多樣性 */
+  cards.push(hlCard("口味多樣性",
+    '<div class="hl-big"><span class="num">'+ins.diversity+'</span> 分</div>'+
+    (ins.genreCount?'<div class="hl-sub">聽過 <b class="num">'+ins.genreCount+'</b> 種曲風</div>':"")+
+    '<div class="hl-note">依歌手播放分布的熵計算：聽的歌手越多、分布越平均，分數越高（不是 QQ 的算法）</div>'));
+  /* 音樂年齡（估算） */
+  if(ins.musicAge){
+    const ma=ins.musicAge;
+    cards.push(hlCard("音樂年齡（估算）",
+      '<div class="hl-big"><span class="num">'+ma.age+'</span> 歲</div>'+
+      '<div class="hl-sub">平均歌齡 '+ma.avgSongAge+' 年 · 涵蓋 '+ma.songsWithYear+' / '+ma.totalSongs+' 首有發行年份的歌</div>'+
+      '<div class="hl-note">依發行年份推估：聽的歌越新估得越年輕、老歌越多估得越高，不是 QQ 的算法。編輯歌曲可以補年份</div>'));
+  }else{
+    cards.push(hlCard("音樂年齡（估算）",
+      '<div class="hl-empty">還沒有發行年份資料，所以不亂猜。<br>在「編輯歌曲」補上發行年份，或之後匯入帶年份標籤的檔案，這裡就會出現估算。</div>'));
+  }
+  /* 聽歌時段偏好 */
+  const maxBucket=Math.max(1,...ins.timeBuckets.map(b=>b.count));
+  cards.push(hlCard("聽歌時段偏好",
+    '<div class="hl-big">'+ins.timeLabel+'</div>'+
+    '<div class="hl-sub">最常在 <b class="num">'+ins.peakHour+' 點</b>左右聽歌</div>'+
+    '<div class="bucket-bars">'+ins.timeBuckets.map(b=>
+      '<div class="bucket-row"><span class="bl2">'+b.name+'</span>'+
+      '<span class="track"><span class="fill" style="display:block;width:'+
+      Math.round(b.count/maxBucket*100)+'%"></span></span>'+
+      '<span class="bp num">'+(agg.plays?Math.round(b.count/agg.plays*100):0)+'%</span></div>').join("")+
+    '</div><div class="hl-note">依實際播放時間計算</div>'));
+  /* 聽歌節奏（日報告省略） */
+  if(tab!=="day"&&ins.busiest){
+    cards.push(hlCard("聽歌節奏",
+      '<div class="hl-big" style="font-size:21px">最熱鬧的一天</div>'+
+      '<div class="hl-sub"><b>'+fmtMD(ins.busiest.ts)+'</b> 聽了 '+fmtLong(ins.busiest.seconds)+
+      '（'+ins.busiest.count+' 次）</div>'+
+      '<div class="hl-sub">最長連續聽歌 <b class="num">'+ins.streak+'</b> 天 · 共聽了 '+
+      ins.days+' 天</div>'));
+  }
+  /* 第一首歌 */
+  if(ins.first){
+    const e=ins.first;
+    cards.push(hlCard({day:"今天的第一首歌",month:"本月的第一首歌",year:"今年的第一首歌"}[tab],
+      '<div class="hl-big num" style="font-size:21px">'+fmtDateHM(e.startedAt)+'</div>'+
+      coverHTML(songById(e.songId)||{title:e.title,artists:e.artists},"hl-cover")+
+      '<div class="hl-title">'+esc(e.title)+'</div>'+
+      '<div class="hl-sub">'+esc((e.artists||[]).join("、")||"未知歌手")+'</div>',
+      playAttrs(e.songId)));
+  }
+  return '<div class="hl-head"><h2>'+periodWord+'高光時刻</h2>'+
+    '<div class="sub">閃亮亮的高光時刻，音樂回憶值得 Highlight ✨</div></div>'+
+    (tab==="year"?monthlyFavHTML(agg):"")+
+    '<div class="hl-grid">'+cards.join("")+'</div>';
+}
 function renderReport(){
   const box=$("#reportContent");
   const{start,end}=periodRange();
@@ -1105,16 +1565,22 @@ function renderReport(){
     box.innerHTML=html;return;
   }
   const top=agg.topSongs[0],topArtist=agg.topArtists[0];
-  const spotK={day:"今日之歌",month:"本月之歌",year:"年度之歌"}[S.reportTab];
-  html+='<div class="spotlight"><span class="big-star">'+icon("star")+'</span>'+
-    '<div class="k">'+spotK+'</div><div class="t">'+esc(top.title)+'</div>'+
-    '<div class="s">'+esc((top.artists||[]).join("、"))+' · 聽了 '+top.count+' 次 · '+fmtLong(top.seconds)+
-    (topArtist?'<br>最常聽的歌手：<b>'+esc(topArtist.name)+'</b>（'+topArtist.count+' 次）':"")+'</div></div>';
-  html+='<div class="stat-grid">'+
-    '<div class="stat"><div class="v num">'+agg.plays+'<small> 次</small></div><div class="k">播放次數</div></div>'+
-    '<div class="stat"><div class="v num">'+Math.round(agg.totalSec/60)+'<small> 分鐘</small></div><div class="k">聽歌時間</div></div>'+
-    '<div class="stat"><div class="v num">'+agg.uniqueSongs+'<small> 首</small></div><div class="k">聽過的歌</div></div>'+
-    '<div class="stat"><div class="v num">'+agg.uniqueArtists+'<small> 位</small></div><div class="k">聽過的歌手</div></div></div>';
+  const ins=reportInsights(agg,start,end);
+  const periodWord={day:"今日",month:"本月",year:"年度"}[S.reportTab];
+  /* 大卡：聽歌時長 */
+  const totalMin=Math.round(agg.totalSec/60);
+  const bigDur=totalMin>=60
+    ?'<span class="num">'+Math.floor(totalMin/60)+'</span> 小時 <span class="num">'+(totalMin%60)+'</span> 分鐘'
+    :totalMin>=1?'<span class="num">'+totalMin+'</span> 分鐘'
+    :'<span class="num">'+Math.round(agg.totalSec)+'</span> 秒';
+  html+='<div class="hero-card"><div class="k">'+periodWord+'聽歌時長</div>'+
+    '<div class="hero-big">'+bigDur+'</div>'+
+    '<div class="hero-stats">'+
+    '<div class="hero-stat"><div class="v num">'+agg.plays+'<small> 次</small></div><div class="kk">播放次數</div></div>'+
+    '<div class="hero-stat"><div class="v num">'+agg.uniqueSongs+'<small> 首</small></div><div class="kk">聽過的歌</div></div>'+
+    '<div class="hero-stat"><div class="v num">'+agg.uniqueArtists+'<small> 位</small></div><div class="kk">聽過的歌手</div></div>'+
+    '<div class="hero-stat"><div class="v num">'+ins.days+'<small> 天</small></div><div class="kk">聽歌天數</div></div>'+
+    '</div></div>';
   /* chart */
   if(S.reportTab==="day"){
     const hours=Array.from({length:24},(_,h)=>({label:h%3===0?String(h):"",value:0,title:h+" 點"}));
@@ -1126,17 +1592,33 @@ function renderReport(){
     const days=new Date(S.reportMonth.getFullYear(),S.reportMonth.getMonth()+1,0).getDate();
     const buckets=Array.from({length:days},(_,i)=>({label:(i+1)%5===1||i===days-1?String(i+1):"",value:0,title:(i+1)+" 日"}));
     for(const e of agg.valid)buckets[new Date(e.startedAt).getDate()-1].value+=Math.round((e.seconds||0)/60);
-    html+='<div class="card"><h3>每天聽多少（分鐘）</h3>'+barsHTML(buckets)+'</div>';
+    for(const b of buckets)b.title=b.title+" · "+b.value+" 分鐘";
+    html+='<div class="card"><h3>每天聽多少（分鐘）</h3>'+lineChartHTML(buckets)+'</div>';
   }else{
     const buckets=Array.from({length:12},(_,i)=>({label:(i+1)+"月",value:0,title:(i+1)+" 月"}));
     for(const e of agg.valid)buckets[new Date(e.startedAt).getMonth()].value+=Math.round((e.seconds||0)/60);
-    const first=agg.valid[0];
-    const fd=new Date(first.startedAt);
-    html+='<div class="card"><h3>每月聽多少（分鐘）</h3>'+barsHTML(buckets)+'</div>'+
-      '<div class="card"><h3>今年的第一首歌</h3><div class="sub" style="color:var(--muted);line-height:1.7">'+
-      (fd.getMonth()+1)+' 月 '+fd.getDate()+' 日 '+String(fd.getHours()).padStart(2,"0")+':'+String(fd.getMinutes()).padStart(2,"0")+
-      ' 聽了 <b style="color:var(--ink)">'+esc(first.title)+'</b>（'+esc((first.artists||[]).join("、"))+'）</div></div>';
+    for(const b of buckets)b.title=b.title+" · "+b.value+" 分鐘";
+    html+='<div class="card"><h3>每月聽歌趨勢（分鐘）</h3>'+lineChartHTML(buckets)+'</div>';
   }
+  /* 盤點總結 */
+  const sumTitle={day:"今日盤點",month:"本月盤點",year:"年度盤點"}[S.reportTab];
+  let summary=({day:"今天",month:"這個月",year:"今年"}[S.reportTab])+
+    '妳聽了 <b>'+fmtLong(agg.totalSec)+'</b>、播了 <b>'+agg.plays+' 次</b>，'+
+    '一共遇見 <b>'+agg.uniqueSongs+' 首歌</b>和 <b>'+agg.uniqueArtists+' 位歌手</b>。';
+  if(top)summary+='最常陪妳的是 <b>'+esc(top.title)+'</b>（'+top.count+' 次）';
+  if(topArtist)summary+='，最常聽的歌手是 <b>'+esc(topArtist.name)+'</b>（'+topArtist.count+' 次）';
+  summary+='。';
+  if(ins.first)summary+=fmtMD(ins.first.startedAt)+' '+fmtHM(ins.first.startedAt)+
+    '，一切從 <b>'+esc(ins.first.title)+'</b> 開始；';
+  if(S.reportTab!=="day"&&ins.busiest)summary+='最熱鬧的是 <b>'+fmtMD(ins.busiest.ts)+
+    '</b>，那天聽了 '+fmtLong(ins.busiest.seconds)+'。';
+  else if(ins.latest)summary+='最近一次是 '+fmtDateHM(ins.latest.startedAt)+
+    ' 的 <b>'+esc(ins.latest.title)+'</b>。';
+  if(ins.keyword.best)summary+='歌詞裡最常出現的詞是「<b>'+esc(ins.keyword.best.word)+'</b>」。';
+  html+='<div class="summary-card"><h3>'+sumTitle+'</h3>'+summary+'</div>';
+  /* 高光時刻 */
+  html+=highlightHTML(agg,start,end,ins);
+  /* 排行（保留原有） */
   html+='<div class="card"><h3>最常聽的歌</h3>'+
     agg.topSongs.slice(0,10).map(rankSongHTML).join("")+'</div>';
   html+='<div class="card"><h3>最常聽的歌手</h3>'+
@@ -1366,6 +1848,7 @@ function updatePlayerUI(){
   $("#pFavBtn").style.color=song.favorite?"var(--pink)":"";
   $("#pFavBtn").style.display=isInstrumental(song)?"none":"";
   $("#pAddBtn").style.display=isInstrumental(song)?"none":"";
+  $("#pSearchBtn").href=webSearchUrl(song);
   $("#durTime").textContent=fmtTime(song.duration||audio.duration||0);
   const idx=S.queue.indexOf(song.id);
   $("#queueNote").textContent=S.queue.length>1
@@ -1603,6 +2086,8 @@ async function importOneFile(file,existingKeys,library){
     artists:splitArtists(artistRaw),
     album:((tags&&tags.album)||"").trim(),
     trackNo:tags&&tags.track?parseTrackNoInput(tags.track):null,
+    year:tags?parseYearInput(tags.year):null,
+    genre:tags&&tags.genre?String(tags.genre).trim():"",
     duration:duration||0,
     fileName:file.name,fileSize:file.size,mime:file.type||"",
     audioBlob:file,coverBlob:coverBlob,
@@ -1715,6 +2200,7 @@ function openSongMenu(id){
     (isInstrumental(song)?"":
     '<button class="menu-item" data-action="menu-fav" data-id="'+id+'">'+icon(song.favorite?"heartFill":"heart")+(song.favorite?"取消最愛":"加入最愛")+'</button>'+
     '<button class="menu-item" data-action="menu-add-playlist" data-id="'+id+'">'+icon("list")+'加入歌單</button>')+
+    '<a class="menu-item" target="_blank" rel="noopener" href="'+webSearchUrl(song)+'">'+icon("globe")+'上網查這首歌</a>'+
     '<button class="menu-item" data-action="menu-edit" data-id="'+id+'">'+icon("edit")+'編輯封面／歌名／歌手／歌詞</button>'+
     '<button class="menu-item danger" data-action="menu-delete" data-id="'+id+'">'+icon("trash")+'刪除這首歌</button>'+
     '</div>');
@@ -1745,6 +2231,11 @@ function openEditSong(id){
     '<div class="field"><label for="editTrackNo">專輯曲目編號（第幾首）</label>'+
       '<input type="number" id="editTrackNo" min="1" step="1" inputmode="numeric" value="'+(validTrackNo(song)||"")+'" placeholder="例如 1、2、3；留空自動排在後面">'+
       '<div class="tip">專輯頁面會依這個編號由小到大排序並顯示在歌曲左邊；沒填的歌依加入順序排在有編號的後面，顯示編號自動接上。</div></div>'+
+    '<div class="field"><label for="editYear">發行年份（可選）</label>'+
+      '<input type="number" id="editYear" min="1500" max="2100" step="1" inputmode="numeric" value="'+(parseYearInput(song.year)||"")+'" placeholder="例如 2025；留空也可以">'+
+      '<div class="tip">聽歌報告的「音樂年齡（估算）」會用這個年份推估；匯入時檔案標籤有年份也會自動帶入。</div></div>'+
+    '<div class="field"><label for="editGenre">曲風（可選）</label>'+
+      '<input type="text" id="editGenre" value="'+esc(song.genre||"")+'" placeholder="例如 流行、抒情；留空也可以"></div>'+
     '<div class="field"><label for="editLyrics">歌詞（LRC 時間軸格式會自動滾動）</label>'+
       '<textarea id="editLyrics" placeholder="[00:12.50]第一句歌詞&#10;[00:16.00]原詞 / 中文翻譯（外語歌可以這樣雙行）">'+esc(song.lyrics||"")+'</textarea>'+
       '<div style="display:flex;gap:9px;margin-top:10px;flex-wrap:wrap">'+
@@ -1840,6 +2331,8 @@ async function saveEditSong(){
   song.artists=editState.artists.slice();
   song.album=$("#editAlbum").value.trim();
   song.trackNo=parseTrackNoInput($("#editTrackNo").value);
+  song.year=parseYearInput($("#editYear").value);
+  song.genre=$("#editGenre").value.trim();
   song.lyrics=$("#editLyrics").value;
   song.library=songLibrary(song);delete song.instrumental;
   song.lyricsOffset=editState.offset||0;
@@ -2203,6 +2696,8 @@ async function moveApply(){
     u.title=t.title||s.title;
     u.artists=splitArtists(t.artist||"");
     u.album=t.album||"";
+    if(t.year!=null)u.year=parseYearInput(t.year);
+    if(t.genre!=null)u.genre=String(t.genre||"").trim();
     const lyr=t.lyricsSynced||t.lyricsPlain||"";
     if(lyr){u.lyrics=lyr;lyricsApplied++;}
     u.lyricsOffset=(t.lyricsOffsetMs||0)/1000;
@@ -2324,7 +2819,7 @@ function exportBackup(){
   const data={
     app:"en-music-standalone",version:1,exportedAt:new Date().toISOString(),
     songs:S.songs.map(s=>({key:keyOf(s),library:songLibrary(s),title:s.title,artists:s.artists,album:s.album,
-      trackNo:validTrackNo(s),
+      trackNo:validTrackNo(s),year:parseYearInput(s.year),genre:s.genre||"",
       lyrics:s.lyrics,lyricsOffset:s.lyricsOffset,favorite:s.favorite,playCount:s.playCount})),
     playlists:S.playlists.map(pl=>({name:pl.name,
       songKeys:pl.songIds.map(id=>{const s=songById(id);return s?keyOf(s):null;}).filter(Boolean)})),
@@ -2355,6 +2850,8 @@ $("#backupInput").addEventListener("change",async e=>{
       const s=(bs.library?byKeyLib.get(bs.library+"|"+bs.key):null)||byKey.get(bs.key);if(!s)continue;
       s.title=bs.title||s.title;s.artists=bs.artists||s.artists;s.album=bs.album||"";
       if("trackNo" in bs)s.trackNo=parseTrackNoInput(bs.trackNo);
+      if("year" in bs)s.year=parseYearInput(bs.year);
+      if("genre" in bs)s.genre=String(bs.genre||"").trim();
       s.lyrics=bs.lyrics||s.lyrics;s.lyricsOffset=bs.lyricsOffset||0;
       s.favorite=!!bs.favorite;s.playCount=Math.max(s.playCount||0,bs.playCount||0);
       await dbPut("songs",s);matched++;
