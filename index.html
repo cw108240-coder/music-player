@@ -278,6 +278,22 @@ main{max-width:860px;margin:0 auto;padding:18px 16px 8px}
 .bucket-row .track{flex:1;height:9px;border-radius:6px;background:var(--accent-soft);overflow:hidden;min-width:0}
 .bucket-row .fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent2),var(--accent))}
 .bucket-row .bp{width:38px;flex:none;text-align:right}
+.hero-compare{margin-top:10px;font-size:13.5px;color:var(--muted);font-weight:700}
+.hero-compare .up{color:var(--ok)} .hero-compare .down{color:var(--pink)}
+.moment-list{display:flex;flex-direction:column;gap:10px;margin-top:13px}
+.moment-row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+  border-radius:18px;padding:11px 13px;cursor:pointer;min-width:0}
+.moment-row:active{background:var(--accent-soft)}
+.moment-row .cover{width:46px;height:46px;border-radius:12px}
+.moment-row .meta{flex:1;min-width:0}
+.moment-row .t{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.moment-row .s{color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.moment-badge{flex:none;background:var(--accent-soft);color:var(--accent);font-weight:900;font-size:12px;
+  border-radius:999px;padding:5px 10px;white-space:nowrap}
+.moment-date{flex:none;color:var(--muted);font-size:12px;font-weight:700;text-align:right;line-height:1.5}
+.field select{width:100%;background:var(--card);border:1.5px solid var(--line);
+  border-radius:14px;padding:12px 14px;font-size:16px;outline:none}
+.field select:focus{border-color:var(--accent2)}
 
 /* ---------- bottom nav + mini player ---------- */
 #bottomNav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--card) 92%,transparent);
@@ -1249,6 +1265,39 @@ function lyricKeyword(agg){
   for(const [w,c] of counts)if(!best||c>best.count)best={word:w,count:c};
   return {best,songsWithLyrics};
 }
+const MOODS=[
+  {key:"active",name:"積極亢奮",desc:"節奏明快、旋律上揚、能量感強"},
+  {key:"calm",name:"平靜滿足",desc:"節奏舒緩、旋律柔和、鬆弛感強"},
+  {key:"intense",name:"負面高激",desc:"節奏強烈、情緒尖銳、躁動感強"},
+  {key:"low",name:"低落消沉",desc:"節奏緩慢、旋律沉鬱、壓抑感強"}
+];
+const LANGUAGES=["中文","日文","英文","韓文","純音樂","其他"];
+function parseBpmInput(v){
+  const n=Math.round(Number(v));
+  return Number.isFinite(n)&&n>=30&&n<=300?n:null;
+}
+function detectLanguage(song){
+  if(!song)return "其他";
+  if(song.language&&LANGUAGES.includes(song.language))return song.language;
+  if(typeof isInstrumental==="function"&&isInstrumental(song))return "純音樂";
+  const text=(song.title||"")+" "+String(song.lyrics||"").replace(/\[[^\]]*\]/g,"");
+  if(/[\u3040-\u30ff]/.test(text))return "日文";
+  if(/[\uac00-\ud7af]/.test(text))return "韓文";
+  if(/[\u4e00-\u9fff]/.test(text))return "中文";
+  if(/[A-Za-z]/.test(text))return "英文";
+  return "其他";
+}
+function entropyScore(counts){
+  const n=counts.length;
+  if(!n)return null;
+  if(n===1)return 0;
+  const total=counts.reduce((a,c)=>a+c,0);
+  let ent=0;
+  for(const c of counts){const p=c/total;if(p>0)ent-=p*Math.log2(p);}
+  const evenness=ent/Math.log2(n);
+  const breadth=Math.min(1,Math.log2(n)/Math.log2(8));
+  return Math.round(100*(0.65*evenness+0.35*breadth));
+}
 function reportInsights(agg,start,end){
   const valid=agg.valid;
   const ins={};
@@ -1303,41 +1352,81 @@ function reportInsights(agg,start,end){
   /* 我的軌跡 / 第一首 */
   ins.latest=valid[valid.length-1]||null;
   ins.first=valid[0]||null;
-  /* 口味多樣性：歌手分布熵 + 歌手數 */
-  const totalArtistPlays=agg.topArtists.reduce((a,x)=>a+x.count,0);
-  let entropy=0;
-  for(const a of agg.topArtists){
-    const p=a.count/totalArtistPlays;
-    if(p>0)entropy-=p*Math.log2(p);
-  }
-  const nA=agg.topArtists.length;
-  const evenness=nA>1?entropy/Math.log2(nA):0;
-  const breadth=nA>1?Math.min(1,Math.log2(nA)/Math.log2(20)):0;
-  ins.diversity=nA<=1?0:Math.round(100*(0.7*evenness+0.3*breadth));
-  const genres=new Set();
+  /* 口味多樣性（QQ 四項平均）：歌手多元 + 歌曲新鮮度 + 曲風 + 語種，缺項不計 */
+  const refYearD=new Date(Math.min(Date.now(),end.getTime()-1)).getFullYear();
+  const artistScore=agg.topArtists.length?entropyScore(agg.topArtists.map(a=>a.count)):null;
+  let freshWeighted=0,freshPlays=0,songsWithYearD=0;
+  const genreCounts=new Map(),langCounts=new Map();
   for(const item of agg.topSongs){
     const song=songById(item.songId);
-    if(song&&song.genre)for(const g of String(song.genre).split(/[\/、,，;；|]/))
-      if(g.trim())genres.add(g.trim());
+    const yr=song?parseYearInput(song.year):null;
+    if(yr){
+      songsWithYearD++;
+      freshWeighted+=clamp(100-Math.max(0,refYearD-yr)*6,0,100)*item.count;
+      freshPlays+=item.count;
+    }
+    if(song&&song.genre)for(const g of String(song.genre).split(/[\/、,，;；|]/)){
+      const gg=g.trim();if(gg)genreCounts.set(gg,(genreCounts.get(gg)||0)+item.count);
+    }
+    const lang=detectLanguage(song||{title:item.title});
+    langCounts.set(lang,(langCounts.get(lang)||0)+item.count);
   }
-  ins.genreCount=genres.size;
-  /* 聽歌時段偏好 */
-  const buckets=[
-    {name:"深夜",range:"23–04 點",count:0,test:h=>h>=23||h<5},
-    {name:"清晨",range:"05–08 點",count:0,test:h=>h>=5&&h<9},
-    {name:"白天",range:"09–16 點",count:0,test:h=>h>=9&&h<17},
-    {name:"晚間",range:"17–22 點",count:0,test:h=>h>=17&&h<23}
+  ins.genreCount=genreCounts.size;
+  ins.diversityParts=[
+    {name:"歌手多元",score:artistScore,note:agg.uniqueArtists+" 位歌手"},
+    {name:"歌曲新鮮度",score:freshPlays?Math.round(freshWeighted/freshPlays):null,
+     note:songsWithYearD?("涵蓋 "+songsWithYearD+" / "+agg.uniqueSongs+" 首有年份"):"還沒有發行年份資料"},
+    {name:"曲風多樣",score:genreCounts.size?entropyScore([...genreCounts.values()]):null,
+     note:genreCounts.size?(genreCounts.size+" 種曲風"):"還沒有曲風資料"},
+    {name:"語種多樣",score:langCounts.size?entropyScore([...langCounts.values()]):null,
+     note:[...langCounts.keys()].join("、")+"（依文字粗分）"}
   ];
-  const hourCount=Array(24).fill(0);
+  const divScores=ins.diversityParts.filter(p=>p.score!=null).map(p=>p.score);
+  ins.diversity=divScores.length?Math.round(divScores.reduce((a,c)=>a+c,0)/divScores.length):0;
+  ins.diversityCount=divScores.length;
+  /* 最愛時段（QQ 六段，依聽歌時長） */
+  const buckets=[
+    {name:"深夜",range:"0–5 點",seconds:0,count:0,test:h=>h<5},
+    {name:"清晨",range:"5–8 點",seconds:0,count:0,test:h=>h>=5&&h<8},
+    {name:"上午",range:"8–12 點",seconds:0,count:0,test:h=>h>=8&&h<12},
+    {name:"午後",range:"12–17 點",seconds:0,count:0,test:h=>h>=12&&h<17},
+    {name:"傍晚",range:"17–19 點",seconds:0,count:0,test:h=>h>=17&&h<19},
+    {name:"夜間",range:"19–24 點",seconds:0,count:0,test:h=>h>=19}
+  ];
+  const hourSec=Array(24).fill(0);
   for(const e of valid){
     const h=new Date(e.startedAt).getHours();
-    hourCount[h]++;
-    buckets.find(b=>b.test(h)).count++;
+    hourSec[h]+=e.seconds||0;
+    const b=buckets.find(x=>x.test(h));b.seconds+=e.seconds||0;b.count++;
   }
   ins.timeBuckets=buckets;
-  ins.peakBucket=buckets.reduce((a,b)=>b.count>a.count?b:a,buckets[0]);
-  ins.peakHour=hourCount.reduce((a,c,i)=>c>hourCount[a]?i:a,0);
-  ins.timeLabel={深夜:"深夜型",清晨:"清晨型",白天:"白天型",晚間:"晚間型"}[ins.peakBucket.name];
+  ins.peakBucket=buckets.reduce((a,b)=>b.seconds>a.seconds?b:a,buckets[0]);
+  ins.peakHour=hourSec.reduce((a,c,i)=>c>hourSec[a]?i:a,0);
+  ins.timeLabel=ins.peakBucket.name+"型";
+  /* 作息穩定度：每日聽歌的圓形平均時刻越集中越規律（24 小時循環） */
+  ins.stability=null;
+  if(byDay.size>=2){
+    const perDay=new Map();
+    for(const e of valid){
+      const k=dayKeyOf(e.startedAt),d=new Date(e.startedAt);
+      const ang=2*Math.PI*(d.getHours()*60+d.getMinutes())/1440;
+      const w=Math.max(1,e.seconds||0);
+      if(!perDay.has(k))perDay.set(k,{x:0,y:0,w:0});
+      const p=perDay.get(k);p.x+=Math.cos(ang)*w;p.y+=Math.sin(ang)*w;p.w+=w;
+    }
+    let sx=0,sy=0;
+    for(const p of perDay.values()){
+      const len=Math.hypot(p.x,p.y)||1;
+      sx+=p.x/len;sy+=p.y/len;
+    }
+    const R=Math.hypot(sx,sy)/perDay.size;
+    let meanAng=Math.atan2(sy,sx);if(meanAng<0)meanAng+=2*Math.PI;
+    const meanMin=Math.round(meanAng/(2*Math.PI)*1440)%1440;
+    ins.stability={score:Math.round(R*100),days:perDay.size,
+      label:R>=0.75?"規律":R>=0.45?"普通":"分散",
+      typical:String(Math.floor(meanMin/60)).padStart(2,"0")+":"+
+        String(meanMin%60).padStart(2,"0")};
+  }
   /* 音樂年齡（估算）：有發行年份的歌，依播放次數加權平均歌齡 */
   const refYear=new Date(Math.min(Date.now(),end.getTime()-1)).getFullYear();
   let ageWeighted=0,agePlays=0,songsWithYear=0;
@@ -1354,7 +1443,55 @@ function reportInsights(agg,start,end){
     avgSongAge:Math.round(ageWeighted/agePlays*10)/10,
     songsWithYear,totalSongs:agg.uniqueSongs,plays:agePlays
   }:null;
-  ins.keyword=lyricKeyword(agg);
+  /* 關鍵詞：近 30 天（以期間結束往前推）已聽歌曲的歌詞 */
+  const winEnd=Math.min(end.getTime(),Date.now());
+  const winStart=winEnd-30*86400000;
+  const agg30=aggregate(S.history.filter(e=>e.startedAt>=winStart&&e.startedAt<winEnd)
+    .sort((a,b)=>a.startedAt-b.startedAt));
+  ins.keyword=lyricKeyword(agg30);
+  ins.keywordWindow={start:winStart,end:winEnd,plays:agg30.plays};
+  /* 音樂心情：只算有標象限的歌，依時長加權 */
+  const moodSec={};let moodTagged=0,moodTotalSec=0;
+  for(const item of agg.topSongs){
+    const song=songById(item.songId);
+    if(!song||!MOODS.some(m=>m.key===song.mood))continue;
+    moodTagged++;
+    const w=item.seconds||item.count;
+    moodSec[song.mood]=(moodSec[song.mood]||0)+w;moodTotalSec+=w;
+  }
+  ins.mood=moodTagged?{tagged:moodTagged,totalSongs:agg.uniqueSongs,
+    parts:MOODS.map(m=>({name:m.name,desc:m.desc,
+      pct:moodTotalSec?Math.round((moodSec[m.key]||0)/moodTotalSec*100):0}))
+      .sort((a,b)=>b.pct-a.pct)}:null;
+  if(ins.mood)ins.mood.main=ins.mood.parts[0];
+  /* 聽歌護照：依歌手地區點亮 */
+  const regionMap=new Map();let regionSongs=0;
+  const regionSongSeen=new Set();
+  for(const e of valid){
+    const song=songById(e.songId);
+    const region=song&&song.region?String(song.region).trim():"";
+    if(!region)continue;
+    if(!regionSongSeen.has(e.songId||e.title)){regionSongSeen.add(e.songId||e.title);regionSongs++;}
+    if(!regionMap.has(region))regionMap.set(region,{name:region,firstTs:e.startedAt,
+      firstTitle:e.title,firstArtists:e.artists||[],seconds:0,count:0,songIds:new Set()});
+    const r=regionMap.get(region);
+    r.seconds+=e.seconds||0;r.count++;r.songIds.add(e.songId||e.title);
+  }
+  ins.passport={regions:[...regionMap.values()]
+      .map(r=>Object.assign({},r,{songs:r.songIds.size}))
+      .sort((a,b)=>b.seconds-a.seconds),
+    coveredSongs:regionSongs,totalSongs:agg.uniqueSongs};
+  /* 節奏跨度 BPM */
+  const bpmItems=[];
+  for(const item of agg.topSongs){
+    const song=songById(item.songId);
+    const bpm=song?parseBpmInput(song.bpm):null;
+    if(bpm)bpmItems.push(Object.assign({},item,{bpm}));
+  }
+  bpmItems.sort((a,b)=>a.bpm-b.bpm);
+  ins.bpmRange=bpmItems.length>=2?{slow:bpmItems[0],fast:bpmItems[bpmItems.length-1],
+    covered:bpmItems.length,totalSongs:agg.uniqueSongs}:null;
+  ins.bpmCovered=bpmItems.length;
   return ins;
 }
 function monthlyFavHTML(agg){
@@ -1380,6 +1517,111 @@ function monthlyFavHTML(agg){
         '<div class="mt">'+esc(top.title)+'</div>'+
         '<div class="ms">聽了 '+top.count+' 次</div></div>';
     }).join("")+'</div></div>';
+}
+function buildMoments(agg,start,end,ins){
+  const valid=agg.valid,items=[];
+  const push=(ts,type,title,sub,songId,artists)=>items.push({ts,type,title,sub,songId,artists});
+  /* 單曲循環：同天同首 >=3 次（最多 4 張，次數高優先） */
+  const byDaySong=new Map();
+  for(const e of valid){
+    const k=dayKeyOf(e.startedAt)+"|"+(e.songId||e.title);
+    if(!byDaySong.has(k))byDaySong.set(k,{event:e,last:e,count:0});
+    const x=byDaySong.get(k);x.count++;x.last=e;
+  }
+  [...byDaySong.values()].filter(x=>x.count>=3)
+    .sort((a,b)=>b.count-a.count||b.last.startedAt-a.last.startedAt).slice(0,4)
+    .forEach(x=>push(x.last.startedAt,"單曲循環",x.event.title,
+      "同一天聽了 "+x.count+" 次 · "+((x.event.artists||[]).join("、")||"未知歌手"),
+      x.event.songId,x.event.artists));
+  /* 深夜時段：每個深夜一張（0–5 點最晚一次，最多 4 張） */
+  const nights=new Map();
+  for(const e of valid){
+    const d=new Date(e.startedAt);
+    if(d.getHours()>=5)continue;
+    const k=dayKeyOf(e.startedAt);
+    if(!nights.has(k)||e.startedAt>nights.get(k).startedAt)nights.set(k,e);
+  }
+  [...nights.values()].sort((a,b)=>b.startedAt-a.startedAt).slice(0,4)
+    .forEach(e=>push(e.startedAt,"深夜時段",e.title,
+      fmtHM(e.startedAt)+" 還在聽 · "+((e.artists||[]).join("、")||"未知歌手"),
+      e.songId,e.artists));
+  /* 口味拓荒：期間內第一次聽、且期間之前沒聽過的歌手（最多 4 張） */
+  const heardBefore=new Set();
+  for(const e of S.history){
+    if((e.seconds||0)<5||e.startedAt>=start.getTime())continue;
+    for(const a of e.artists||[])heardBefore.add(a);
+  }
+  const seenInPeriod=new Set(),pioneers=[];
+  for(const e of valid){
+    for(const a of e.artists||[]){
+      if(!a||a==="未知歌手"||heardBefore.has(a)||seenInPeriod.has(a))continue;
+      seenInPeriod.add(a);
+      pioneers.push({e,artist:a});
+    }
+  }
+  pioneers.sort((a,b)=>b.e.startedAt-a.e.startedAt).slice(0,4)
+    .forEach(({e,artist})=>push(e.startedAt,"口味拓荒",e.title,
+      "第一次聽 "+artist,e.songId,e.artists));
+  /* 紅心收藏：有 favoriteAt 且落在期間內，依天分組 */
+  const favByDay=new Map();
+  for(const song of S.songs){
+    if(!song.favorite||!song.favoriteAt)continue;
+    if(song.favoriteAt<start.getTime()||song.favoriteAt>=end.getTime())continue;
+    const k=dayKeyOf(song.favoriteAt);
+    if(!favByDay.has(k))favByDay.set(k,[]);
+    favByDay.get(k).push(song);
+  }
+  [...favByDay.entries()].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,3)
+    .forEach(([k,songs])=>{
+      const ts=Math.max(...songs.map(x=>x.favoriteAt));
+      push(ts,"紅心收藏","收藏了 "+songs.length+" 首歌",
+        songs.map(x=>x.title).slice(0,3).join("、")+(songs.length>3?" 等":""),
+        songs[0].id,songs[0].artists);
+    });
+  /* 那年今日：往年同一天聽過的歌 */
+  const ref=new Date(Math.min(end.getTime()-1,Date.now()));
+  const onDay=S.history.filter(e=>{
+    if((e.seconds||0)<5)return false;
+    const d=new Date(e.startedAt);
+    return d.getMonth()===ref.getMonth()&&d.getDate()===ref.getDate()&&
+      d.getFullYear()<ref.getFullYear();
+  }).sort((a,b)=>b.startedAt-a.startedAt);
+  const seenYear=new Set();
+  for(const e of onDay){
+    const y=new Date(e.startedAt).getFullYear();
+    if(seenYear.has(y)||seenYear.size>=2)continue;
+    seenYear.add(y);
+    push(e.startedAt,"那年今日",e.title,
+      y+" 年的今天聽過 · "+((e.artists||[]).join("、")||"未知歌手"),
+      e.songId,e.artists);
+  }
+  /* 第一首 / 最近一次 */
+  if(ins.first)push(ins.first.startedAt,"第一首歌",ins.first.title,
+    "這段時間的開始 · "+((ins.first.artists||[]).join("、")||"未知歌手"),
+    ins.first.songId,ins.first.artists);
+  if(ins.latest&&(!ins.first||ins.latest.startedAt!==ins.first.startedAt))
+    push(ins.latest.startedAt,"最近播放",ins.latest.title,
+      relTime(ins.latest.startedAt)+" · "+((ins.latest.artists||[]).join("、")||"未知歌手"),
+      ins.latest.songId,ins.latest.artists);
+  return items.sort((a,b)=>b.ts-a.ts).slice(0,12);
+}
+function momentsHTML(agg,start,end,ins){
+  const items=buildMoments(agg,start,end,ins);
+  let html='<div class="hl-head"><h2>音樂時刻</h2>'+
+    '<div class="sub">把代表性的聽歌片段做成時刻卡，依時間由近到遠</div></div>';
+  if(!items.length)
+    return html+'<div class="card"><div class="hl-empty">這段時間還沒有可以做成時刻卡的片段，'+
+      '循環聽一首歌、深夜聽歌，或第一次聽新歌手，都會在這裡出現。</div></div>';
+  return html+'<div class="moment-list">'+items.map(m=>{
+    const d=new Date(m.ts);
+    return '<div class="moment-row"'+playAttrs(m.songId)+'>'+
+      coverHTML(songById(m.songId)||{title:m.title,artists:m.artists||[]})+
+      '<div class="meta"><div class="t">'+esc(m.title)+'</div>'+
+      '<div class="s">'+esc(m.sub)+'</div></div>'+
+      '<span class="moment-badge">'+esc(m.type)+'</span>'+
+      '<span class="moment-date">'+d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+
+      '<br>'+fmtHM(m.ts)+'</span></div>';
+  }).join("")+'</div>';
 }
 function highlightHTML(agg,start,end,ins){
   const tab=S.reportTab;
@@ -1452,17 +1694,18 @@ function highlightHTML(agg,start,end,ins){
       '<div class="star-map">'+bubbles+'</div>'+
       '<div class="hl-note">圓泡越大，'+({day:"今天",month:"本月",year:"今年"}[tab])+'聽越多</div>'));
   }
-  /* 歌詞關鍵詞 */
+  /* 歌詞關鍵詞（近 30 天） */
   if(ins.keyword.best){
-    cards.push(hlCard("歌詞關鍵詞",
+    cards.push(hlCard("歌詞關鍵詞 · 近 30 天",
       '<div class="kw-big">'+esc(ins.keyword.best.word)+'</div>'+
       '<div class="hl-sub" style="text-align:center">加權出現約 <b class="num">'+
       ins.keyword.best.count+'</b> 次</div>'+
-      '<div class="hl-note">依有歌詞的歌（'+ins.keyword.songsWithLyrics+
-      ' 首）歌詞出現次數 × 播放次數計算</div>'));
+      '<div class="hl-note">'+fmtMD(ins.keywordWindow.start)+'–'+fmtMD(ins.keywordWindow.end)+
+      ' 聽過的歌裡，有歌詞的 '+ins.keyword.songsWithLyrics+
+      ' 首，依歌詞出現次數 × 播放次數計算</div>'));
   }else{
-    cards.push(hlCard("歌詞關鍵詞",
-      '<div class="hl-empty">聽過的歌還沒有歌詞資料，補上歌詞後這裡會出現最常唱到的詞。</div>'));
+    cards.push(hlCard("歌詞關鍵詞 · 近 30 天",
+      '<div class="hl-empty">近 30 天聽過的歌還沒有歌詞資料，補上歌詞後這裡會出現最常唱到的詞。</div>'));
   }
   /* 好久沒聽（日報告省略） */
   if(tab!=="day"){
@@ -1489,11 +1732,61 @@ function highlightHTML(agg,start,end,ins){
       esc((e.artists||[]).join("、")||"未知歌手")+'</div>',
       playAttrs(e.songId)));
   }
-  /* 口味多樣性 */
+  /* 口味多樣性（四項平均） */
   cards.push(hlCard("口味多樣性",
     '<div class="hl-big"><span class="num">'+ins.diversity+'</span> 分</div>'+
-    (ins.genreCount?'<div class="hl-sub">聽過 <b class="num">'+ins.genreCount+'</b> 種曲風</div>':"")+
-    '<div class="hl-note">依歌手播放分布的熵計算：聽的歌手越多、分布越平均，分數越高（不是 QQ 的算法）</div>'));
+    '<div class="bucket-bars">'+ins.diversityParts.map(p=>
+      '<div class="bucket-row"><span class="bl2" style="width:64px">'+p.name+'</span>'+
+      '<span class="track"><span class="fill" style="display:block;width:'+
+      (p.score==null?0:p.score)+'%"></span></span>'+
+      '<span class="bp num">'+(p.score==null?"無資料":p.score)+'</span></div>'+
+      '<div class="hl-note" style="margin-top:0;padding-top:0">'+esc(p.note)+'</div>').join("")+
+    '</div><div class="hl-note">照 QQ 的四項（歌手多元＋歌曲新鮮度＋曲風＋語種）平均，'+
+    '有資料的 '+ins.diversityCount+' 項計算，缺的項目不當 0 分</div>'));
+  /* 音樂心情 */
+  if(ins.mood){
+    cards.push(hlCard("音樂心情",
+      '<div class="hl-big" style="font-size:22px">'+Math.round(ins.mood.main.pct)+'%'+
+      esc(ins.mood.main.name)+'</div>'+
+      '<div class="bucket-bars">'+ins.mood.parts.map(p=>
+        '<div class="bucket-row"><span class="bl2" style="width:64px">'+p.name+'</span>'+
+        '<span class="track"><span class="fill" style="display:block;width:'+p.pct+'%"></span></span>'+
+        '<span class="bp num">'+p.pct+'%</span></div>').join("")+'</div>'+
+      '<div class="hl-note">依妳標的心情象限計算（標了 '+ins.mood.tagged+' / '+ins.mood.totalSongs+
+      ' 首），依聽歌時長加權，僅作趣味參考</div>'));
+  }else{
+    cards.push(hlCard("音樂心情",
+      '<div class="hl-empty">還沒有標心情象限的歌，所以不亂猜。<br>'+
+      '在「編輯歌曲」選積極亢奮／平靜滿足／負面高激／低落消沉，標了就會出現。</div>'));
+  }
+  /* 聽歌護照 */
+  if(ins.passport.regions.length){
+    cards.push(hlCard("聽歌護照",
+      '<div class="hl-big"><span class="num">'+ins.passport.regions.length+'</span> 個地區已點亮</div>'+
+      ins.passport.regions.slice(0,4).map(r=>
+        '<div class="hl-sub"><b>'+esc(r.name)+'</b> · '+fmtMD(r.firstTs)+' 用《'+esc(r.firstTitle)+
+        '》點亮<br>累計 '+fmtLong(r.seconds)+' · '+r.songs+' 首歌</div>').join("")+
+      (ins.passport.regions.length>4?'<div class="hl-sub">等 '+ins.passport.regions.length+' 個地區</div>':"")+
+      '<div class="hl-note">依妳填的歌手地區點亮（涵蓋 '+ins.passport.coveredSongs+' / '+
+      ins.passport.totalSongs+' 首），沒填地區的歌不點亮</div>'));
+  }else{
+    cards.push(hlCard("聽歌護照",
+      '<div class="hl-empty">還沒有填歌手地區的歌，護照還沒點亮。<br>'+
+      '在「編輯歌曲」填歌手地區（例如中國、台灣、日本），播過就會點亮。</div>'));
+  }
+  /* 節奏跨度 BPM */
+  if(ins.bpmRange){
+    const b=ins.bpmRange;
+    cards.push(hlCard("節奏跨度",
+      '<div class="hl-big"><span class="num">'+b.slow.bpm+'</span>–<span class="num">'+b.fast.bpm+'</span> BPM</div>'+
+      '<div class="hl-sub">最慢：《'+esc(b.slow.title)+'》'+b.slow.bpm+' BPM<br>'+
+      '最快：《'+esc(b.fast.title)+'》'+b.fast.bpm+' BPM</div>'+
+      '<div class="hl-note">依有 BPM 資料的 '+b.covered+' / '+b.totalSongs+' 首歌計算</div>'));
+  }else{
+    cards.push(hlCard("節奏跨度",
+      '<div class="hl-empty">有 BPM 資料的歌還不到兩首（目前 '+ins.bpmCovered+' 首）。<br>'+
+      '在「編輯歌曲」填 BPM，或匯入帶 BPM 標籤的檔案，這裡會顯示最慢到最快的範圍。</div>'));
+  }
   /* 音樂年齡（估算） */
   if(ins.musicAge){
     const ma=ins.musicAge;
@@ -1505,17 +1798,31 @@ function highlightHTML(agg,start,end,ins){
     cards.push(hlCard("音樂年齡（估算）",
       '<div class="hl-empty">還沒有發行年份資料，所以不亂猜。<br>在「編輯歌曲」補上發行年份，或之後匯入帶年份標籤的檔案，這裡就會出現估算。</div>'));
   }
-  /* 聽歌時段偏好 */
-  const maxBucket=Math.max(1,...ins.timeBuckets.map(b=>b.count));
-  cards.push(hlCard("聽歌時段偏好",
-    '<div class="hl-big">'+ins.timeLabel+'</div>'+
-    '<div class="hl-sub">最常在 <b class="num">'+ins.peakHour+' 點</b>左右聽歌</div>'+
+  /* 最愛時段（QQ 六段，依時長） */
+  const maxBucket=Math.max(1,...ins.timeBuckets.map(b=>b.seconds));
+  const totalBucketSec=Math.max(1,ins.timeBuckets.reduce((a,b)=>a+b.seconds,0));
+  cards.push(hlCard("最愛時段",
+    '<div class="hl-big">'+ins.peakBucket.name+'</div>'+
+    '<div class="hl-sub">'+ins.peakBucket.range+'聽了 '+fmtLong(ins.peakBucket.seconds)+
+    '，是最愛的時段</div>'+
     '<div class="bucket-bars">'+ins.timeBuckets.map(b=>
       '<div class="bucket-row"><span class="bl2">'+b.name+'</span>'+
       '<span class="track"><span class="fill" style="display:block;width:'+
-      Math.round(b.count/maxBucket*100)+'%"></span></span>'+
-      '<span class="bp num">'+(agg.plays?Math.round(b.count/agg.plays*100):0)+'%</span></div>').join("")+
-    '</div><div class="hl-note">依實際播放時間計算</div>'));
+      Math.round(b.seconds/maxBucket*100)+'%"></span></span>'+
+      '<span class="bp num">'+Math.round(b.seconds/totalBucketSec*100)+'%</span></div>').join("")+
+    '</div><div class="hl-note">六段切分：深夜 0–5、清晨 5–8、上午 8–12、午後 12–17、傍晚 17–19、夜間 19–24 點，依聽歌時長計算</div>'));
+  /* 作息穩定度 */
+  if(ins.stability){
+    cards.push(hlCard("作息穩定度",
+      '<div class="hl-big"><span class="num">'+ins.stability.score+'</span> 分 · '+ins.stability.label+'</div>'+
+      '<div class="hl-sub">通常在 <b class="num">'+ins.stability.typical+'</b> 左右聽歌（共 '+
+      ins.stability.days+' 天有紀錄）</div>'+
+      '<div class="hl-note">每天聽歌的時間越接近，分數越高、越規律；用 24 小時循環計算，跨午夜也算得準</div>'));
+  }else{
+    cards.push(hlCard("作息穩定度",
+      '<div class="hl-empty">資料不足：只有一天有聽歌紀錄，單日無法判斷規律。<br>'+
+      '多聽幾天，這裡會算出作息穩不穩定。</div>'));
+  }
   /* 聽歌節奏（日報告省略） */
   if(tab!=="day"&&ins.busiest){
     cards.push(hlCard("聽歌節奏",
@@ -1573,8 +1880,29 @@ function renderReport(){
     ?'<span class="num">'+Math.floor(totalMin/60)+'</span> 小時 <span class="num">'+(totalMin%60)+'</span> 分鐘'
     :totalMin>=1?'<span class="num">'+totalMin+'</span> 分鐘'
     :'<span class="num">'+Math.round(agg.totalSec)+'</span> 秒';
+  /* 同期對比：與上一期相同長度的時間段比較 */
+  const elapsedMs=Math.max(0,Math.min(end.getTime(),Date.now())-start.getTime());
+  let prevStart;
+  if(S.reportTab==="day"){prevStart=new Date(start);prevStart.setDate(prevStart.getDate()-1);}
+  else if(S.reportTab==="month")prevStart=new Date(start.getFullYear(),start.getMonth()-1,1);
+  else prevStart=new Date(start.getFullYear()-1,0,1);
+  const prevEndMs=Math.min(prevStart.getTime()+elapsedMs,start.getTime());
+  const prevSec=S.history.filter(e=>e.startedAt>=prevStart.getTime()&&e.startedAt<prevEndMs)
+    .reduce((a,e)=>a+(e.seconds||0),0);
+  const prevLabel={day:"前一天",month:"上個月同期",year:"去年同期"}[S.reportTab];
+  let compareHTML;
+  if(prevSec<=0){
+    compareHTML='<div class="hero-compare">'+prevLabel+'沒有紀錄，這一期是新的開始 🌱</div>';
+  }else{
+    const pct=Math.round((agg.totalSec-prevSec)/prevSec*100);
+    const diffMin=Math.round(Math.abs(agg.totalSec-prevSec)/60);
+    compareHTML='<div class="hero-compare">比'+prevLabel+' '+
+      (pct>0?'<span class="up">▲ '+pct+'%</span>（多了 '+diffMin+' 分鐘）'
+       :pct<0?'<span class="down">▼ '+Math.abs(pct)+'%</span>（少了 '+diffMin+' 分鐘）'
+       :'差不多（'+fmtLong(prevSec)+'）')+'</div>';
+  }
   html+='<div class="hero-card"><div class="k">'+periodWord+'聽歌時長</div>'+
-    '<div class="hero-big">'+bigDur+'</div>'+
+    '<div class="hero-big">'+bigDur+'</div>'+compareHTML+
     '<div class="hero-stats">'+
     '<div class="hero-stat"><div class="v num">'+agg.plays+'<small> 次</small></div><div class="kk">播放次數</div></div>'+
     '<div class="hero-stat"><div class="v num">'+agg.uniqueSongs+'<small> 首</small></div><div class="kk">聽過的歌</div></div>'+
@@ -1614,10 +1942,12 @@ function renderReport(){
     '</b>，那天聽了 '+fmtLong(ins.busiest.seconds)+'。';
   else if(ins.latest)summary+='最近一次是 '+fmtDateHM(ins.latest.startedAt)+
     ' 的 <b>'+esc(ins.latest.title)+'</b>。';
-  if(ins.keyword.best)summary+='歌詞裡最常出現的詞是「<b>'+esc(ins.keyword.best.word)+'</b>」。';
+  if(ins.keyword.best)summary+='近 30 天歌詞裡最常出現的詞是「<b>'+esc(ins.keyword.best.word)+'</b>」。';
   html+='<div class="summary-card"><h3>'+sumTitle+'</h3>'+summary+'</div>';
   /* 高光時刻 */
   html+=highlightHTML(agg,start,end,ins);
+  /* 音樂時刻時間軸 */
+  html+=momentsHTML(agg,start,end,ins);
   /* 排行（保留原有） */
   html+='<div class="card"><h3>最常聽的歌</h3>'+
     agg.topSongs.slice(0,10).map(rankSongHTML).join("")+'</div>';
@@ -2088,6 +2418,10 @@ async function importOneFile(file,existingKeys,library){
     trackNo:tags&&tags.track?parseTrackNoInput(tags.track):null,
     year:tags?parseYearInput(tags.year):null,
     genre:tags&&tags.genre?String(tags.genre).trim():"",
+    mood:"",region:"",
+    bpm:tags?parseBpmInput(tags.bpm!=null?tags.bpm:tags.TBPM):null,
+    language:tags&&LANGUAGES.includes(String(tags.language||"").trim())
+      ?String(tags.language).trim():"",
     duration:duration||0,
     fileName:file.name,fileSize:file.size,mime:file.type||"",
     audioBlob:file,coverBlob:coverBlob,
@@ -2236,6 +2570,21 @@ function openEditSong(id){
       '<div class="tip">聽歌報告的「音樂年齡（估算）」會用這個年份推估；匯入時檔案標籤有年份也會自動帶入。</div></div>'+
     '<div class="field"><label for="editGenre">曲風（可選）</label>'+
       '<input type="text" id="editGenre" value="'+esc(song.genre||"")+'" placeholder="例如 流行、抒情；留空也可以"></div>'+
+    '<div class="field"><label for="editMood">音樂心情象限（可選）</label>'+
+      '<select id="editMood"><option value="">還沒標</option>'+
+      MOODS.map(m=>'<option value="'+m.key+'"'+(song.mood===m.key?' selected':"")+'>'+
+        m.name+'（'+m.desc+'）</option>').join("")+'</select>'+
+      '<div class="tip">聽歌報告的「音樂心情」會用妳標的象限計算；沒標的歌不會被亂猜。</div></div>'+
+    '<div class="field"><label for="editRegion">歌手地區（可選）</label>'+
+      '<input type="text" id="editRegion" value="'+esc(song.region||"")+'" placeholder="例如 中國、台灣、日本、韓國；留空也可以">'+
+      '<div class="tip">聽歌報告的「聽歌護照」會依這個地區點亮。</div></div>'+
+    '<div class="field"><label for="editBpm">BPM（可選）</label>'+
+      '<input type="number" id="editBpm" min="30" max="300" step="1" inputmode="numeric" value="'+(parseBpmInput(song.bpm)||"")+'" placeholder="例如 120；留空也可以">'+
+      '<div class="tip">聽歌報告的「節奏跨度」會用 BPM 算最慢到最快的範圍；匯入時檔案標籤有 BPM 也會自動帶入。</div></div>'+
+    '<div class="field"><label for="editLanguage">語言（可選）</label>'+
+      '<select id="editLanguage"><option value="">自動判斷</option>'+
+      LANGUAGES.map(l=>'<option value="'+l+'"'+(song.language===l?' selected':"")+'>'+l+'</option>').join("")+
+      '</select><div class="tip">口味多樣性的語種項會優先用這個；留空就依歌名和歌詞文字粗分。</div></div>'+
     '<div class="field"><label for="editLyrics">歌詞（LRC 時間軸格式會自動滾動）</label>'+
       '<textarea id="editLyrics" placeholder="[00:12.50]第一句歌詞&#10;[00:16.00]原詞 / 中文翻譯（外語歌可以這樣雙行）">'+esc(song.lyrics||"")+'</textarea>'+
       '<div style="display:flex;gap:9px;margin-top:10px;flex-wrap:wrap">'+
@@ -2333,6 +2682,10 @@ async function saveEditSong(){
   song.trackNo=parseTrackNoInput($("#editTrackNo").value);
   song.year=parseYearInput($("#editYear").value);
   song.genre=$("#editGenre").value.trim();
+  song.mood=MOODS.some(m=>m.key===$("#editMood").value)?$("#editMood").value:"";
+  song.region=$("#editRegion").value.trim();
+  song.bpm=parseBpmInput($("#editBpm").value);
+  song.language=LANGUAGES.includes($("#editLanguage").value)?$("#editLanguage").value:"";
   song.lyrics=$("#editLyrics").value;
   song.library=songLibrary(song);delete song.instrumental;
   song.lyricsOffset=editState.offset||0;
@@ -2698,6 +3051,11 @@ async function moveApply(){
     u.album=t.album||"";
     if(t.year!=null)u.year=parseYearInput(t.year);
     if(t.genre!=null)u.genre=String(t.genre||"").trim();
+    if(t.mood!=null)u.mood=MOODS.some(m=>m.key===t.mood)?t.mood:"";
+    if(t.region!=null)u.region=String(t.region||"").trim();
+    if(t.bpm!=null)u.bpm=parseBpmInput(t.bpm);
+    if(t.language!=null)u.language=LANGUAGES.includes(t.language)?t.language:"";
+    if(t.favoriteAt!=null)u.favoriteAt=t.favoriteAt||null;
     const lyr=t.lyricsSynced||t.lyricsPlain||"";
     if(lyr){u.lyrics=lyr;lyricsApplied++;}
     u.lyricsOffset=(t.lyricsOffsetMs||0)/1000;
@@ -2820,6 +3178,8 @@ function exportBackup(){
     app:"en-music-standalone",version:1,exportedAt:new Date().toISOString(),
     songs:S.songs.map(s=>({key:keyOf(s),library:songLibrary(s),title:s.title,artists:s.artists,album:s.album,
       trackNo:validTrackNo(s),year:parseYearInput(s.year),genre:s.genre||"",
+      mood:s.mood||"",region:s.region||"",bpm:parseBpmInput(s.bpm),language:s.language||"",
+      favoriteAt:s.favoriteAt||null,
       lyrics:s.lyrics,lyricsOffset:s.lyricsOffset,favorite:s.favorite,playCount:s.playCount})),
     playlists:S.playlists.map(pl=>({name:pl.name,
       songKeys:pl.songIds.map(id=>{const s=songById(id);return s?keyOf(s):null;}).filter(Boolean)})),
@@ -2852,6 +3212,11 @@ $("#backupInput").addEventListener("change",async e=>{
       if("trackNo" in bs)s.trackNo=parseTrackNoInput(bs.trackNo);
       if("year" in bs)s.year=parseYearInput(bs.year);
       if("genre" in bs)s.genre=String(bs.genre||"").trim();
+      if("mood" in bs)s.mood=MOODS.some(m=>m.key===bs.mood)?bs.mood:"";
+      if("region" in bs)s.region=String(bs.region||"").trim();
+      if("bpm" in bs)s.bpm=parseBpmInput(bs.bpm);
+      if("language" in bs)s.language=LANGUAGES.includes(bs.language)?bs.language:"";
+      if("favoriteAt" in bs)s.favoriteAt=bs.favoriteAt||null;
       s.lyrics=bs.lyrics||s.lyrics;s.lyricsOffset=bs.lyricsOffset||0;
       s.favorite=!!bs.favorite;s.playCount=Math.max(s.playCount||0,bs.playCount||0);
       await dbPut("songs",s);matched++;
@@ -2948,7 +3313,7 @@ document.addEventListener("click",async e=>{
       if(line){S.lyricsHoldUntil=0;audio.currentTime=line.t;if(audio.paused)togglePlay();}
       break;}
     case "toggle-fav-current":{
-      const s=currentSong();if(s){s.favorite=!s.favorite;await dbPut("songs",s);
+      const s=currentSong();if(s){s.favorite=!s.favorite;s.favoriteAt=s.favorite?Date.now():null;await dbPut("songs",s);
         updatePlayerUI();renderLibrary();toast(s.favorite?"加入最愛 ❤":"取消最愛");}
       break;}
     case "edit-current":{const s=currentSong();if(s)openEditSong(s.id);break;}
@@ -2977,7 +3342,7 @@ document.addEventListener("click",async e=>{
       closeSheet();break;}
     case "menu-fav":{
       const s=songById(id);
-      if(s){s.favorite=!s.favorite;await dbPut("songs",s);renderAllLists();updatePlayerUI();
+      if(s){s.favorite=!s.favorite;s.favoriteAt=s.favorite?Date.now():null;await dbPut("songs",s);renderAllLists();updatePlayerUI();
         toast(s.favorite?"加入最愛 ❤":"取消最愛");}
       closeSheet();break;}
     case "menu-add-playlist":openAddToPlaylist(id);break;
