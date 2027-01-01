@@ -491,6 +491,9 @@ a.menu-item{text-decoration:none;color:inherit;box-sizing:border-box}
 .pick-row.on .check{background:var(--accent);border-color:var(--accent)}
 .pick-row .check svg{width:15px;height:15px;opacity:0}
 .pick-row.on .check svg{opacity:1}
+.queue-row .queue-no{width:26px;text-align:center;color:var(--muted);font-weight:800;flex:none}
+.queue-row.current{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.now-badge{display:inline-block;vertical-align:2px;background:var(--accent);color:#fff;font-size:11px;font-weight:900;padding:2px 8px;border-radius:999px;margin-left:6px}
 @media(min-width:900px){
   main{margin-left:230px;max-width:920px;padding:28px 34px 8px}
   #bottomNav{left:0;right:auto;top:0;bottom:0;width:230px;border-top:0;border-right:1px solid var(--line);padding-bottom:0}
@@ -606,7 +609,7 @@ a.menu-item{text-decoration:none;color:inherit;box-sizing:border-box}
     </div>
     <div class="player-tools">
       <button data-action="toggle-lyrics" id="lyricsBtn"></button>
-      <button data-action="add-current-to-playlist" id="pAddBtn"></button>
+      <button data-action="view-queue" id="pQueueBtn" aria-label="查看歌單"></button>
       <a id="pSearchBtn" target="_blank" rel="noopener" aria-label="上網查這首歌"></a>
       <button data-action="cycle-speed" id="speedBtn"></button>
     </div>
@@ -713,7 +716,7 @@ $("#prevBtn").innerHTML=icon("prev");
 $("#nextBtn").innerHTML=icon("next");
 $("#shuffleBtn").innerHTML=icon("shuffle");
 $("#lyricsBtn").innerHTML=icon("lyrics")+"歌詞";
-$("#pAddBtn").innerHTML=icon("list")+"加入歌單";
+$("#pQueueBtn").innerHTML=icon("list")+"查看歌單";
 $("#pSearchBtn").innerHTML=icon("globe")+"上網查";
 
 /* ================= IndexedDB ================= */
@@ -2320,7 +2323,7 @@ function startHistory(song){
 async function playSongById(id,opts){
   opts=opts||{};
   const song=songById(id);if(!song)return;
-  if(opts.queue){S.queue=opts.queue.slice();S.qIndex=S.queue.indexOf(id);S.queueLabel=opts.label||"";}
+  if(opts.queue){S.queue=opts.queue.slice();S.qIndex=opts.qIndex!=null?opts.qIndex:S.queue.indexOf(id);S.queueLabel=opts.label||"";}
   else if(!S.queue.includes(id)){S.queue=[id];S.qIndex=0;S.queueLabel=opts.label||"";}
   else S.qIndex=S.queue.indexOf(id);
   await finalizeHistory();
@@ -2493,7 +2496,6 @@ function updatePlayerUI(){
   $("#pFavBtn").innerHTML=icon(song.favorite?"heartFill":"heart");
   $("#pFavBtn").style.color=song.favorite?"var(--pink)":"";
   $("#pFavBtn").style.display=isInstrumental(song)?"none":"";
-  $("#pAddBtn").style.display=isInstrumental(song)?"none":"";
   $("#pSearchBtn").href=webSearchUrl(song);
   $("#durTime").textContent=fmtTime(song.duration||audio.duration||0);
   const idx=S.queue.indexOf(song.id);
@@ -3040,6 +3042,38 @@ async function deleteSong(id){
 }
 
 /* ================= add to playlist / picker ================= */
+/* 查看歌單：看目前播放清單（queue）順序，點其他首跳過去播、點目前那首只關閉不重播。
+   加入歌單不在這裡，只留在三個點選單（openSongMenu 的 menu-add-playlist）。 */
+function openQueueSheet(){
+  let ids=S.queue.filter(id=>songById(id));
+  let curIdx=(S.qIndex>=0&&S.queue[S.qIndex]===S.currentId)?S.qIndex:ids.indexOf(S.currentId);
+  if(!ids.length&&currentSong()){ids=[S.currentId];curIdx=0;}
+  const rows=ids.map((id,i)=>{
+    const song=songById(id),isCur=i===curIdx;
+    return '<div class="song queue-row'+(isCur?" playing current":"")+'" data-action="queue-jump" data-id="'+id+'" data-idx="'+i+'" role="button" aria-label="'+(isCur?"正在播放：":"播放：")+esc(song.title)+'">'+
+      '<span class="queue-no num">'+(i+1)+'</span>'+coverHTML(song)+
+      '<div class="meta"><div class="title">'+esc(song.title)+
+      (isCur?'<span class="now-badge">正在播放</span>':"")+'</div>'+
+      '<div class="artist">'+esc(artistStr(song))+(song.album?" · "+esc(song.album):"")+'</div></div>'+
+      (isCur&&S.playing?'<span class="eq"><i></i><i></i><i></i></span>':"")+
+      '<span class="dur num">'+fmtTime(song.duration)+'</span></div>';
+  }).join("");
+  openSheet('<h2>查看歌單</h2><div class="sub">'+
+    (S.queueLabel?esc(S.queueLabel)+" · ":"")+
+    (ids.length?"共 "+ids.length+" 首"+(curIdx>=0?" · 目前第 "+(curIdx+1)+" 首":""):"目前沒有播放清單")+
+    (S.shuffle?" · 隨機播放中":"")+'</div>'+
+    (ids.length?'<div class="list" id="queueList">'+rows+'</div>'
+      :'<div class="empty"><h2>還沒有正在播放的清單</h2><p>先播一首歌，這裡就會列出接下來會播的順序。</p></div>')+
+    '<div class="sheet-actions">'+
+    '<button class="btn soft" data-action="view-all-playlists">'+icon("list")+'查看所有歌單</button>'+
+    '<button class="btn ghost" data-action="sheet-close">關閉</button></div>');
+  const curEl=document.querySelector("#queueList .queue-row.current");
+  if(curEl)requestAnimationFrame(()=>{
+    const sh=$("#sheet");
+    sh.scrollTop+=curEl.getBoundingClientRect().top-sh.getBoundingClientRect().top
+      -sh.clientHeight/2+curEl.offsetHeight/2;
+  });
+}
 function openAddToPlaylist(songId){
   const song=songById(songId);if(!song)return;
   if(isInstrumental(song)){toast("純音樂是獨立板塊，不能加進歌單 🎹");return;}
@@ -3635,7 +3669,14 @@ document.addEventListener("click",async e=>{
       break;}
     case "edit-current":{const s=currentSong();if(s)openEditSong(s.id);break;}
     case "player-menu":{const s=currentSong();if(s)openSongMenu(s.id);break;}
-    case "add-current-to-playlist":{const s=currentSong();if(s)openAddToPlaylist(s.id);break;}
+    case "view-queue":openQueueSheet();break;
+    case "queue-jump":{
+      const idx=parseInt(el.dataset.idx,10);
+      if(id===S.currentId&&(idx===S.qIndex||!S.queue.length)){closeSheet();break;}
+      closeSheet();
+      await playSongById(id,{queue:S.queue.slice(),qIndex:idx,label:S.queueLabel});
+      break;}
+    case "view-all-playlists":closeSheet();$("#player").classList.remove("open");S.playlistDetail=null;switchView("playlists");break;
     case "song-menu":stop();openSongMenu(id);break;
     case "menu-play":closeSheet();
       if(id===S.currentId&&audio.src){$("#player").classList.add("open");}
