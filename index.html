@@ -121,8 +121,9 @@ main{max-width:860px;margin:0 auto;padding:18px 16px 8px}
 @keyframes eq{0%,100%{height:5px}50%{height:16px}}
 .row-btn{width:40px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none}
 .row-btn svg{width:20px;height:20px}
-.grip{cursor:grab;touch-action:none;color:var(--muted)}
-.song.dragging{opacity:.55;background:var(--accent-soft);box-shadow:var(--shadow)}
+.grip{cursor:grab;touch-action:none;color:var(--muted);width:44px;height:52px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.grip:active{cursor:grabbing}
+.song.dragging,.pl-row.dragging{opacity:.9;background:var(--accent-soft);box-shadow:var(--shadow);transform:scale(1.02);position:relative;z-index:5}
 
 /* ---------- empty / cards ---------- */
 .empty{text-align:center;padding:44px 22px;color:var(--muted)}
@@ -166,8 +167,10 @@ main{max-width:860px;margin:0 auto;padding:18px 16px 8px}
   padding:6px 12px;border-radius:999px;min-height:32px}
 
 /* ---------- playlists ---------- */
-.pl-row{display:flex;align-items:center;gap:13px;background:var(--card);border:1px solid var(--line);
-  border-radius:18px;padding:13px 14px;margin-top:11px;cursor:pointer}
+.pl-row{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);
+  border-radius:18px;padding:10px 8px 10px 13px;margin-top:11px;cursor:pointer}
+.pl-row .row-btn{width:36px;height:48px}
+.pl-row .grip{width:44px;height:52px}
 .pl-row .cover{width:54px;height:54px}
 .pl-row .meta{flex:1;min-width:0}
 .pl-row .t{font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1050,6 +1053,7 @@ function renderPlaylists(){
       '<p>建一個歌單，把喜歡的歌放進去，順序可以拖拉調整。</p>'+
       '<button class="btn primary" data-action="new-playlist">'+icon("plus")+'建立歌單</button></div>';
   }else{
+    html+='<div class="count-line">按住右邊把手上下拖，或用箭頭移動歌單，每次移動自動儲存；點歌單其他地方開啟</div><div id="plList">';
     html+=S.playlists.map(pl=>{
       const songs=playlistSongs(pl);
       const withCover=songs.find(s=>s.coverBlob)||songs[0];
@@ -1057,10 +1061,14 @@ function renderPlaylists(){
         (songs.length?coverHTML(withCover):'<div class="cover">'+icon("list")+'</div>')+
         '<div class="meta"><div class="t">'+esc(pl.name)+'</div>'+
         '<div class="s">'+songs.length+' 首歌 · '+fmtLong(songs.reduce((a,s)=>a+(s.duration||0),0))+'</div></div>'+
+        '<button class="row-btn" data-action="pl-list-up" data-id="'+pl.id+'" aria-label="歌單上移">'+icon("up")+'</button>'+
+        '<button class="row-btn" data-action="pl-list-down" data-id="'+pl.id+'" aria-label="歌單下移">'+icon("down")+'</button>'+
+        '<span class="row-btn grip" data-pl-grip="'+pl.id+'" aria-label="拖拉排序歌單">'+icon("grip")+'</span>'+
         icon("chevR")+'</div>';
-    }).join("");
+    }).join("")+'</div>';
   }
   box.innerHTML=html;
+  bindPlaylistListDrag();
 }
 function renderPlaylistDetail(box){
   const pl=S.playlists.find(p=>p.id===S.playlistDetail);
@@ -1083,33 +1091,99 @@ function renderPlaylistDetail(box){
   bindPlaylistDrag();
 }
 async function savePlaylist(pl){pl.updatedAt=Date.now();await dbPut("playlists",pl);}
-function bindPlaylistDrag(){
-  const list=$("#plSongList");if(!list)return;
-  list.querySelectorAll("[data-grip]").forEach(grip=>{
+/* 歌單順序：sortOrder 持久化；舊資料沒有 sortOrder 時依 createdAt 排，之後自動補上 */
+function playlistOrderValue(pl){return typeof pl.sortOrder==="number"&&isFinite(pl.sortOrder)?pl.sortOrder:null;}
+function sortPlaylists(){
+  S.playlists.sort((a,b)=>{
+    const av=playlistOrderValue(a),bv=playlistOrderValue(b);
+    if(av!=null&&bv!=null&&av!==bv)return av-bv;
+    if(av!=null&&bv==null)return -1;
+    if(av==null&&bv!=null)return 1;
+    return (a.createdAt||0)-(b.createdAt||0);
+  });
+}
+function normalizePlaylistOrder(){
+  sortPlaylists();
+  const seen=new Set();let bad=false;
+  for(const pl of S.playlists){const v=playlistOrderValue(pl);if(v==null||seen.has(v))bad=true;seen.add(v);}
+  if(bad)S.playlists.forEach((pl,i)=>{pl.sortOrder=i;});
+}
+function nextPlaylistSortOrder(){
+  return S.playlists.reduce((m,pl)=>{const v=playlistOrderValue(pl);return v!=null&&v>=m?v+1:m;},0);
+}
+async function savePlaylistOrder(){
+  S.playlists.forEach((pl,i)=>{pl.sortOrder=i;pl.updatedAt=Date.now();});
+  await Promise.all(S.playlists.map(pl=>dbPut("playlists",pl)));
+}
+async function movePlaylist(id,dir){
+  const i=S.playlists.findIndex(p=>p.id===id),j=i+dir;
+  if(i<0||j<0||j>=S.playlists.length)return;
+  [S.playlists[i],S.playlists[j]]=[S.playlists[j],S.playlists[i]];
+  await savePlaylistOrder();renderPlaylists();toast("歌單順序已儲存");
+}
+/* 共用拖曳：把手觸發、window 追蹤 pointer、邊緣自動捲動、放開/取消都正確收尾 */
+function bindReorderDrag(list,rowSel,gripSel,onDone){
+  if(!list)return;
+  list.querySelectorAll(gripSel).forEach(grip=>{
     grip.addEventListener("pointerdown",e=>{
+      if(e.button!=null&&e.button!==0)return;
       e.preventDefault();e.stopPropagation();
-      const row=grip.closest(".song");
+      const row=grip.closest(rowSel);if(!row)return;
+      const startY=e.clientY;let lastY=e.clientY,moved=false,finished=false,raf=0;
       row.classList.add("dragging");
-      grip.setPointerCapture(e.pointerId);
+      try{grip.setPointerCapture(e.pointerId);}catch(err){}
+      const reorder=()=>{
+        const rows=[...list.querySelectorAll(rowSel)];
+        const target=rows.find(r=>r!==row&&lastY<r.getBoundingClientRect().top+r.offsetHeight/2);
+        if(target){if(row.nextSibling!==target)list.insertBefore(row,target);}
+        else if(list.lastElementChild!==row)list.appendChild(row);
+      };
+      const autoScroll=()=>{
+        raf=0;if(finished)return;
+        const edge=76;let dy=0;
+        if(lastY<edge)dy=-Math.max(2,Math.ceil((edge-lastY)/5));
+        else if(lastY>window.innerHeight-edge)dy=Math.max(2,Math.ceil((lastY-(window.innerHeight-edge))/5));
+        if(dy){window.scrollBy(0,dy);reorder();raf=requestAnimationFrame(autoScroll);}
+      };
       const move=ev=>{
-        const rows=[...list.querySelectorAll(".song")];
-        const target=rows.find(r=>r!==row&&ev.clientY<r.getBoundingClientRect().top+r.offsetHeight/2);
-        if(target)list.insertBefore(row,target);else list.appendChild(row);
+        ev.preventDefault();lastY=ev.clientY;
+        if(Math.abs(lastY-startY)>2)moved=true;
+        reorder();
+        if(!raf)raf=requestAnimationFrame(autoScroll);
       };
-      const up=async()=>{
-        grip.removeEventListener("pointermove",move);
-        grip.removeEventListener("pointerup",up);
-        grip.removeEventListener("pointercancel",up);
+      const finish=async ev=>{
+        if(finished)return;finished=true;
+        window.removeEventListener("pointermove",move);
+        window.removeEventListener("pointerup",finish);
+        window.removeEventListener("pointercancel",finish);
+        if(raf)cancelAnimationFrame(raf);
         row.classList.remove("dragging");
-        const pl=S.playlists.find(p=>p.id===S.playlistDetail);
-        if(pl){pl.songIds=[...list.querySelectorAll(".song")].map(r=>r.dataset.id);
-          await savePlaylist(pl);toast("順序已儲存");}
+        try{grip.releasePointerCapture(e.pointerId);}catch(err){}
+        await onDone([...list.querySelectorAll(rowSel)].map(r=>r.dataset.id),moved,ev&&ev.type);
       };
-      grip.addEventListener("pointermove",move);
-      grip.addEventListener("pointerup",up);
-      grip.addEventListener("pointercancel",up);
+      window.addEventListener("pointermove",move,{passive:false});
+      window.addEventListener("pointerup",finish);
+      window.addEventListener("pointercancel",finish);
     });
-    grip.addEventListener("click",e=>e.stopPropagation());
+    grip.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();});
+  });
+}
+function bindPlaylistListDrag(){
+  bindReorderDrag($("#plList"),".pl-row","[data-pl-grip]",async(ids,moved)=>{
+    const byId=new Map(S.playlists.map(p=>[p.id,p]));
+    const ordered=ids.map(id=>byId.get(id)).filter(Boolean);
+    if(ordered.length===S.playlists.length)S.playlists=ordered;
+    await savePlaylistOrder();
+    if(moved)toast("歌單順序已儲存");
+  });
+}
+function bindPlaylistDrag(){
+  bindReorderDrag($("#plSongList"),".song","[data-grip]",async(ids,moved)=>{
+    const pl=S.playlists.find(p=>p.id===S.playlistDetail);if(!pl)return;
+    const visible=new Set(ids);let k=0;
+    pl.songIds=pl.songIds.map(id=>visible.has(id)?ids[k++]:id);
+    await savePlaylist(pl);
+    if(moved)toast("順序已儲存");
   });
 }
 
@@ -2886,7 +2960,7 @@ function openPlaylistNameSheet(onDone,initial){
   inp.addEventListener("keydown",e=>{if(e.key==="Enter")save();});
 }
 async function createPlaylist(name,songId){
-  const pl={id:uid(),name:name,songIds:songId?[songId]:[],createdAt:Date.now(),updatedAt:Date.now()};
+  const pl={id:uid(),name:name,songIds:songId?[songId]:[],sortOrder:nextPlaylistSortOrder(),createdAt:Date.now(),updatedAt:Date.now()};
   S.playlists.push(pl);
   await dbPut("playlists",pl);
   closeSheet();renderPlaylists();
@@ -3198,14 +3272,14 @@ async function moveApply(){
     u.playCount=Math.max(s.playCount||0,sessPerRef.get(refId)||0);
     songUpdates.push(u);
   }
-  const playlistWrites=[];let playlistTracksApplied=0;
+  const playlistWrites=[];let playlistTracksApplied=0;let nextPlOrder=nextPlaylistSortOrder();
   for(const bp of playlists){
     const ids=(bp.tracks||[]).map(x=>moveState.bindings.get(x.refId)).filter(Boolean);
     playlistTracksApplied+=ids.length;
     const exist=S.playlists.find(p=>p.name===bp.name);
     if(exist&&!ids.length)continue; /* 全部沒配對到時不清空現有歌單 */
     if(exist)playlistWrites.push(Object.assign({},exist,{songIds:ids,updatedAt:Date.now()}));
-    else playlistWrites.push({id:uid(),name:bp.name,songIds:ids,createdAt:Date.now(),updatedAt:Date.now()});
+    else playlistWrites.push({id:uid(),name:bp.name,songIds:ids,sortOrder:nextPlOrder++,createdAt:Date.now(),updatedAt:Date.now()});
   }
   const seenKeys=new Set(S.history.map(h=>h.sessionKey).filter(Boolean));
   const seenLegacy=new Set(S.history.map(h=>h.startedAt+"|"+h.title));
@@ -3314,7 +3388,7 @@ function exportBackup(){
       mood:s.mood||"",region:s.region||"",bpm:parseBpmInput(s.bpm),language:s.language||"",
       favoriteAt:s.favoriteAt||null,
       lyrics:s.lyrics,lyricsOffset:s.lyricsOffset,favorite:s.favorite,playCount:playCountOf(s)})),
-    playlists:S.playlists.map(pl=>({name:pl.name,
+    playlists:S.playlists.map((pl,i)=>({name:pl.name,sortOrder:playlistOrderValue(pl)!=null?pl.sortOrder:i,
       songKeys:pl.songIds.map(id=>{const s=songById(id);return s?keyOf(s):null;}).filter(Boolean)})),
     history:S.history.map(e=>{
       const s=songById(e.songId);
@@ -3354,12 +3428,12 @@ $("#backupInput").addEventListener("change",async e=>{
       s.favorite=!!bs.favorite;s.playCount=Math.max(s.playCount||0,bs.playCount||0);
       await dbPut("songs",s);matched++;
     }
-    for(const bp of data.playlists||[]){
+    for(const bp of (data.playlists||[]).slice().sort((a,b)=>(typeof a.sortOrder==="number"?a.sortOrder:1e9)-(typeof b.sortOrder==="number"?b.sortOrder:1e9))){
       const ids=(bp.songKeys||[]).map(k=>byKeyLib.get("vocal|"+k)||byKey.get(k)).filter(s=>s&&songLibrary(s)==="vocal").map(s=>s.id);
       const exist=S.playlists.find(p=>p.name===bp.name);
       if(exist){exist.songIds=ids;await savePlaylist(exist);}
       else{
-        const pl={id:uid(),name:bp.name,songIds:ids,createdAt:Date.now(),updatedAt:Date.now()};
+        const pl={id:uid(),name:bp.name,songIds:ids,sortOrder:nextPlaylistSortOrder(),createdAt:Date.now(),updatedAt:Date.now()};
         S.playlists.push(pl);await dbPut("playlists",pl);
       }
     }
@@ -3508,7 +3582,11 @@ document.addEventListener("click",async e=>{
       closeSheet();break;}
     case "new-playlist":openPlaylistNameSheet(name=>createPlaylist(name));break;
     case "new-playlist-for":openPlaylistNameSheet(name=>createPlaylist(name,id));break;
-    case "open-playlist":S.playlistDetail=id;renderPlaylists();window.scrollTo({top:0});break;
+    case "pl-list-up":stop();await movePlaylist(id,-1);break;
+    case "pl-list-down":stop();await movePlaylist(id,1);break;
+    case "open-playlist":{
+      if(e.target.closest("[data-pl-grip]")||e.target.closest(".row-btn"))break;
+      S.playlistDetail=id;renderPlaylists();window.scrollTo({top:0});break;}
     case "playlist-back":S.playlistDetail=null;renderPlaylists();break;
     case "playlist-add-songs":openSongPicker();break;
     case "playlist-menu":openPlaylistMenu();break;
@@ -3598,7 +3676,7 @@ document.addEventListener("keydown",e=>{
     await openDB();
     const[songs,playlists,history,playback]=await Promise.all([
       dbGetAll("songs"),dbGetAll("playlists"),dbGetAll("history"),dbGet("meta","playback")]);
-    S.songs=songs||[];S.playlists=(playlists||[]).sort((a,b)=>a.createdAt-b.createdAt);
+    S.songs=songs||[];S.playlists=playlists||[];normalizePlaylistOrder();
     await Promise.all(S.songs.map(repairCoverBlob));
     S.history=(history||[]).sort((a,b)=>a.startedAt-b.startedAt);
     if(playback){
