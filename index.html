@@ -1502,16 +1502,49 @@ function entropyScore(counts){
 function reportInsights(agg,start,end,allEvents){
   const valid=agg.valid;
   const ins={};
-  /* 聽歌天數 / 最熱鬧的一天 / 連續天數 */
+  /* 與期間重疊的計次 session：次數歸屬仍以 session 開始時間為準
+     （agg.valid），但「期間內實際聽到」的第一首/最近一次/聽歌天數
+     要看碎片落在期間內的時間。昨天開始、今天下午續聽的同一首，
+     今天實際第一首就是它，不能因為 session 歸屬昨天就跳過。
+     substantialAt = 累計聽滿計次門檻的那個碎片時間（早上幾秒誤點、
+     下午才聽滿，時間以下午為準）；門檻在期間前已滿（續聽接續）
+     則以期間內第一個碎片為準。 */
+  const startMs=start.getTime(),endMs=end.getTime();
+  const overlap=allCountedSessions().map(sess=>{
+    const frags=sess.fragmentList.filter(f=>f.startedAt>=startMs&&f.startedAt<endMs);
+    if(!frags.length)return null;
+    let cum=0,crossAt=null;
+    for(const f of sess.fragmentList){
+      cum+=f.seconds||0;
+      if(crossAt==null&&cum>=countedThreshold(sess)-1e-9)crossAt=f.startedAt;
+    }
+    const firstFragAt=frags[0].startedAt;
+    const substantialAt=(crossAt!=null&&crossAt>=startMs&&crossAt<endMs)
+      ?crossAt:firstFragAt;
+    return Object.assign({},sess,{fragsInPeriod:frags,firstFragmentAt:firstFragAt,
+      lastFragmentAt:frags[frags.length-1].startedAt,substantialAt,
+      resumedFromBefore:sess.startedAt<startMs});
+  }).filter(Boolean);
+  ins.overlap=overlap;
+  /* 聽歌天數 / 最熱鬧的一天 / 連續天數：
+     有計次 session 的碎片落在那天，那天就算聽歌日（跨午夜/跨日續聽
+     的那天她確實有聽）；秒數照碎片實際落在那天的部分算，
+     次數不因跨日重複計（count 只作最熱鬧一天的次要排序）。 */
   const byDay=new Map();
-  for(const e of valid){
-    const k=dayKeyOf(e.startedAt);
-    if(!byDay.has(k))byDay.set(k,{key:k,ts:e.startedAt,count:0,seconds:0});
-    const d=byDay.get(k);d.count++;d.seconds+=e.seconds||0;
+  for(const sess of overlap){
+    const daysSeen=new Set();
+    for(const f of sess.fragsInPeriod){
+      const k=dayKeyOf(f.startedAt);
+      if(!byDay.has(k))byDay.set(k,{key:k,ts:f.startedAt,count:0,seconds:0});
+      const d=byDay.get(k);
+      d.seconds+=f.seconds||0;
+      if(f.startedAt<d.ts)d.ts=f.startedAt;
+      if(!daysSeen.has(k)){daysSeen.add(k);d.count++;}
+    }
   }
   /* 最熱鬧一天的時長照實際秒數（含未計次片段），天數與次數只算計次播放 */
   const countedFragIds=new Set();
-  for(const sess of valid)for(const fid of sess.fragmentIds||[])countedFragIds.add(fid);
+  for(const sess of overlap)for(const fid of sess.fragmentIds||[])countedFragIds.add(fid);
   if(allEvents)for(const e of allEvents){
     const d=byDay.get(dayKeyOf(e.startedAt));
     if(d&&!countedFragIds.has(e.id))d.seconds+=e.seconds||0;
@@ -1557,9 +1590,19 @@ function reportInsights(agg,start,end,allEvents){
     .sort((a,b)=>a.last-b.last);
   ins.longGone=gapCands.length?Object.assign({},gapCands[0],
     {gapDays:Math.floor((ref-gapCands[0].last)/86400000)}):null;
-  /* 我的軌跡 / 第一首 */
-  ins.latest=valid[valid.length-1]||null;
-  ins.first=valid[0]||null;
+  /* 我的軌跡 / 第一首：期間內實際聽到的第一首與最近一次，
+     依期間內實質聆聽碎片時間排序，不依 session 開始時間，
+     也不依秒數/次數。startedAt 換成期間內實際聽到的時間供顯示，
+     sessionStartedAt 保留原始開始時間。 */
+  const bySubstantial=overlap.slice().sort((a,b)=>
+    a.substantialAt-b.substantialAt||a.firstFragmentAt-b.firstFragmentAt);
+  ins.first=bySubstantial.length?Object.assign({},bySubstantial[0],
+    {startedAt:bySubstantial[0].substantialAt,
+     sessionStartedAt:bySubstantial[0].startedAt}):null;
+  const byLastFrag=overlap.slice().sort((a,b)=>b.lastFragmentAt-a.lastFragmentAt);
+  ins.latest=byLastFrag.length?Object.assign({},byLastFrag[0],
+    {startedAt:byLastFrag[0].lastFragmentAt,
+     sessionStartedAt:byLastFrag[0].startedAt}):null;
   /* 口味多樣性（QQ 四項平均）：歌手多元 + 歌曲新鮮度 + 曲風 + 語種，缺項不計 */
   const refYearD=new Date(Math.min(Date.now(),end.getTime()-1)).getFullYear();
   const artistScore=agg.topArtists.length?entropyScore(agg.topArtists.map(a=>a.count)):null;
@@ -1770,22 +1813,26 @@ function buildMoments(agg,start,end,ins){
     .forEach(e=>push(e.startedAt,"深夜時段",e.title,
       fmtHM(e.startedAt)+" 還在聽 · "+((e.artists||[]).join("、")||"未知歌手"),
       e.songId,e.artists));
-  /* 口味拓荒：期間內第一次聽、且期間之前沒聽過的歌手（最多 4 張） */
+  /* 口味拓荒：期間內第一次聽、且期間之前沒聽過的歌手（最多 4 張）。
+     「之前聽過」以碎片時間為準：昨天開始今天續聽的歌手昨天就聽過了，
+     不算今天拓荒；拓荒時刻用期間內實質聆聽碎片時間。 */
   const heardBefore=new Set();
-  for(const e of allCountedSessions()){
-    if(e.startedAt>=start.getTime())continue;
-    for(const a of e.artists||[])heardBefore.add(a);
+  for(const sess of allCountedSessions()){
+    if(!sess.fragmentList.some(f=>f.startedAt<start.getTime()))continue;
+    for(const a of sess.artists||[])heardBefore.add(a);
   }
   const seenInPeriod=new Set(),pioneers=[];
-  for(const e of valid){
+  const overlapBySub=(ins.overlap||[]).slice()
+    .sort((a,b)=>a.substantialAt-b.substantialAt);
+  for(const e of overlapBySub){
     for(const a of e.artists||[]){
       if(!a||a==="未知歌手"||heardBefore.has(a)||seenInPeriod.has(a))continue;
       seenInPeriod.add(a);
       pioneers.push({e,artist:a});
     }
   }
-  pioneers.sort((a,b)=>b.e.startedAt-a.e.startedAt).slice(0,4)
-    .forEach(({e,artist})=>push(e.startedAt,"口味拓荒",e.title,
+  pioneers.sort((a,b)=>b.e.substantialAt-a.e.substantialAt).slice(0,4)
+    .forEach(({e,artist})=>push(e.substantialAt,"口味拓荒",e.title,
       "第一次聽 "+artist,e.songId,e.artists));
   /* 紅心收藏：有 favoriteAt 且落在期間內，依天分組 */
   const favByDay=new Map();
@@ -1803,31 +1850,45 @@ function buildMoments(agg,start,end,ins){
         songs.map(x=>x.title).slice(0,3).join("、")+(songs.length>3?" 等":""),
         songs[0].id,songs[0].artists);
     });
-  /* 那年今日：往年同一天聽過的歌 */
+  /* 那年今日：往年同一天實際聽過的歌（以碎片日期為準，
+     前一天開始、那天續聽的也算那天聽過） */
   const ref=new Date(Math.min(end.getTime()-1,Date.now()));
-  const onDay=allCountedSessions().filter(e=>{
-    const d=new Date(e.startedAt);
-    return d.getMonth()===ref.getMonth()&&d.getDate()===ref.getDate()&&
-      d.getFullYear()<ref.getFullYear();
-  }).sort((a,b)=>b.startedAt-a.startedAt);
+  const onDay=[];
+  for(const sess of allCountedSessions()){
+    for(const f of sess.fragmentList){
+      const d=new Date(f.startedAt);
+      if(d.getMonth()===ref.getMonth()&&d.getDate()===ref.getDate()&&
+        d.getFullYear()<ref.getFullYear())
+        onDay.push({sess,ts:f.startedAt,year:d.getFullYear()});
+    }
+  }
+  onDay.sort((a,b)=>b.ts-a.ts);
   const seenYear=new Set();
-  for(const e of onDay){
-    const y=new Date(e.startedAt).getFullYear();
+  for(const {sess:e,ts,year:y} of onDay){
     if(seenYear.has(y)||seenYear.size>=2)continue;
     seenYear.add(y);
-    push(e.startedAt,"那年今日",e.title,
+    push(ts,"那年今日",e.title,
       y+" 年的今天聽過 · "+((e.artists||[]).join("、")||"未知歌手"),
       e.songId,e.artists);
   }
-  /* 第一首 / 最近一次 */
+  /* 第一首 / 最近一次（期間內實際聽到的時間；續聽接續標明） */
   if(ins.first)push(ins.first.startedAt,"第一首歌",ins.first.title,
-    "這段時間的開始 · "+((ins.first.artists||[]).join("、")||"未知歌手"),
+    (ins.first.resumedFromBefore?"續聽接續 · 與之前算同一次 · ":"這段時間的開始 · ")+
+    ((ins.first.artists||[]).join("、")||"未知歌手"),
     ins.first.songId,ins.first.artists);
-  if(ins.latest&&(!ins.first||ins.latest.startedAt!==ins.first.startedAt))
+  if(ins.latest&&(!ins.first||ins.latest.id!==ins.first.id))
     push(ins.latest.startedAt,"最近播放",ins.latest.title,
-      relTime(ins.latest.startedAt)+" · "+((ins.latest.artists||[]).join("、")||"未知歌手"),
+      relTime(ins.latest.startedAt)+
+      (ins.latest.resumedFromBefore?" · 續聽接續":"")+
+      " · "+((ins.latest.artists||[]).join("、")||"未知歌手"),
       ins.latest.songId,ins.latest.artists);
-  return items.sort((a,b)=>b.ts-a.ts).slice(0,12);
+  /* 第一首是最舊的時刻，依時間由近到遠取 12 張很容易被擠掉，
+     她會以為第一首卡不見了。保留第一首的名額：
+     其他時刻取最近 11 張，第一首固定顯示，總數仍 12 張。 */
+  const firstItem=items.find(m=>m.type==="第一首歌");
+  const rest=items.filter(m=>m!==firstItem).sort((a,b)=>b.ts-a.ts);
+  const picked=firstItem?rest.slice(0,11).concat([firstItem]):rest.slice(0,12);
+  return picked.sort((a,b)=>b.ts-a.ts);
 }
 function momentsHTML(agg,start,end,ins){
   const items=buildMoments(agg,start,end,ins);
@@ -2068,7 +2129,8 @@ function highlightHTML(agg,start,end,ins){
       '<div class="hl-big num" style="font-size:21px">'+fmtDateHM(e.startedAt)+'</div>'+
       coverHTML(songById(e.songId)||{title:e.title,artists:e.artists},"hl-cover")+
       '<div class="hl-title">'+esc(e.title)+'</div>'+
-      '<div class="hl-sub">'+esc((e.artists||[]).join("、")||"未知歌手")+'</div>',
+      '<div class="hl-sub">'+esc((e.artists||[]).join("、")||"未知歌手")+
+      (e.resumedFromBefore?'<br>續聽接續 · 與之前算同一次':'')+'</div>',
       playAttrs(e.songId)));
   }
   return '<div class="hl-head"><h2>'+words.highlight+'</h2>'+
@@ -2133,11 +2195,25 @@ function renderReport(){
     '<button class="icon-btn" data-action="report-next" aria-label="下一期">'+icon("chevR")+'</button></div>'+
     '<div style="text-align:center;margin-top:8px"><button class="chip" data-action="report-today">'+todayName+'</button></div>';
   if(!agg.plays&&events.length){
-    /* 這段時間只有未滿 1 分鐘的片段：不計次，但紀錄保留顯示，不假裝消失 */
-    html+='<div class="card"><h3>這段時間還沒有計次播放</h3>'+
-      '<p style="color:var(--muted);line-height:1.7;margin:6px 0 0">聽滿 1 分鐘才算聽一次（總長不到 1 分鐘的短歌聽滿四成也算）。'+
-      '這段時間有 '+events.length+' 筆未滿標準的紀錄，共 '+fmtLong(agg.totalSec)+
-      '，時長照實際秒數算、次數不計，紀錄都還在下面。</p></div>';
+    /* 這段時間沒有「開始」的計次 session。可能是只有未滿 1 分鐘的片段，
+       也可能是續聽接續之前開始的那一次（次數算在開始的期間，
+       但這段時間確實有聽，第一首就是續聽的那首） */
+    const resumeSess=allCountedSessions().find(sess=>
+      sess.startedAt<start.getTime()&&
+      sess.fragmentList.some(f=>f.startedAt>=start.getTime()&&f.startedAt<end.getTime()));
+    if(resumeSess){
+      const frag=resumeSess.fragmentList.find(f=>
+        f.startedAt>=start.getTime()&&f.startedAt<end.getTime());
+      html+='<div class="card"><h3>這段時間的第一首是續聽接續</h3>'+
+        '<p style="color:var(--muted);line-height:1.7;margin:6px 0 0">'+
+        fmtHM(frag.startedAt)+' 續聽了 <b>'+esc(resumeSess.title)+'</b>（續聽接續 · 與之前算同一次），'+
+        '次數算在開始聽的那段時間，所以這裡的播放次數還是 0，時長照實際秒數算，紀錄都還在下面。</p></div>';
+    }else{
+      html+='<div class="card"><h3>這段時間還沒有計次播放</h3>'+
+        '<p style="color:var(--muted);line-height:1.7;margin:6px 0 0">聽滿 1 分鐘才算聽一次（總長不到 1 分鐘的短歌聽滿四成也算）。'+
+        '這段時間有 '+events.length+' 筆未滿標準的紀錄，共 '+fmtLong(agg.totalSec)+
+        '，時長照實際秒數算、次數不計，紀錄都還在下面。</p></div>';
+    }
     if(S.reportTab==="day"){
       html+='<div class="card"><h3>這天聽了什麼</h3>'+dayTimelineHTML(events)+'</div>';
     }
@@ -2249,7 +2325,8 @@ function renderReport(){
   if(topArtist)summary+='，最常聽的歌手是 <b>'+esc(topArtist.name)+'</b>（'+topArtist.count+' 次）';
   summary+='。';
   if(ins.first)summary+=fmtMD(ins.first.startedAt)+' '+fmtHM(ins.first.startedAt)+
-    '，一切從 <b>'+esc(ins.first.title)+'</b> 開始；';
+    '，一切從 <b>'+esc(ins.first.title)+'</b>'+
+    (ins.first.resumedFromBefore?'（續聽接續）':'')+' 開始；';
   if(S.reportTab!=="day"&&ins.busiest)summary+='最熱鬧的是 <b>'+fmtMD(ins.busiest.ts)+
     '</b>，那天聽了 '+fmtLong(ins.busiest.seconds)+'。';
   else if(ins.latest)summary+='最近一次是 '+fmtDateHM(ins.latest.startedAt)+
